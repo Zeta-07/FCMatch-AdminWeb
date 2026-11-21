@@ -1,5 +1,19 @@
 # Decisiones técnicas — Fase 0
 
+**Aceptación del propietario — 21/11/2026:** las verificaciones locales de los Bloques A–E quedan aceptadas en sus respectivos alcances, incluida la corrección mínima LF/OpenAPI. S7-D-001 continúa abierto, con severidad alta; las auditorías completas permanecen fallidas. La revisión de la excepción está prevista para el 24/11/2026, sin renovación automática. No existe conformidad técnica completa ni se autoriza publicación, integración o cierre definitivo de la Fase 1. Los estados y resultados anteriores se conservan como historial. La autorización posterior se limita a las notas documentales y los ocho commits locales en `feature/etapa-7-validacion`, sin push, PR, fusiones ni modificaciones de `main` o `develop`.
+
+## Corrección mínima S7-E-001 — política LF y reparación acotada (21/11/2026)
+
+El propietario autoriza crear `.gitattributes` para imponer LF solo en los formatos de texto comprobados por Prettier, incluida `.prettierrc`, y convertir exclusivamente los seis archivos AdminWeb inventariados de CRLF a LF. Se comprueba antes de escribir que los bytes normalizados coinciden exactamente con HEAD/índice; no se reformatea contenido. Los seis archivos mantienen su contenido canónico sin añadir diffs de lógica, tema o configuración. Lockfile, modelo generado, guías excluidas y binarios quedan fuera de la corrección; no se modifica Git global ni Prettier.
+
+Backend aplica su política equivalente y actualiza solo la descripción de OpenAPI; referencias: FCMatch-Backend `docs/decisiones.md` y `docs/fase-1-etapa-7-bloque-e.md`, apartado11. Las evidencias anteriores se conservan y los hashes del árbol reparado se registran por separado. S7-D-001 sigue abierto/alta y su revisión24/11/2026 no se renueva automáticamente. Sin dependencias/lockfiles, funciones nuevas, commits, push, PR, fusiones, main, Fase2 o declaración de Fase1 completada. Esperar revisión del propietario.
+
+## Excepción temporal S7-D-001 — validación funcional local (17/11/2026)
+
+El propietario autoriza completar solo Bloque D; AdminWeb mantiene exclusivamente `/sistema`, conexión, temas/marca, modelos y compilación, sin autenticación administrativa ni Fase10. S7-D-001 (GHSA-fc5q-39xc-vjpf/CVE-2026-112366, `picomatch@4.0.7`) permanece **abierto, severidad alta**. Auditorías completas fallidas conservadas sin cambiar umbrales/CI. No se modifican producción/dependencias/lockfiles ni se autorizan downgrades, overrides, forks, parches Git o actualizaciones generales.
+
+Aprobación:17/11/2026; revisión inicial:24/11/2026, sin renovación tácita para nuevo trabajo. Suspender si cambia exposición/grafo, aparecen entradas no confiables o ejecución productiva afectada, fallan controles o surge otro bloqueante. Responsable: Zeta-07. No permite despliegue, publicación, integración, main, Bloque E/Fase2 ni aprobación completa de Fase1. Registro de controles efectivamente verificados y limitaciones: FCMatch-Backend `docs/fase-1-etapa-7-bloque-d.md`; decisión cruzada en Backend/Frontend `docs/decisiones.md`. No equivale a corregir el hallazgo.
+
 ## DT-013 — Contrato aditivo de búsqueda unificada
 
 Se sincronizan exclusivamente modelos generados de OpenAPI para el filtro opcional query de GET /users. No se incorporan pantallas de búsqueda/perfil, funciones administrativas ni cambios visuales. Filtros anteriores y representaciones conservados; decisiones Backend DT-016 y Frontend DT-014. Verificar check de mantenimiento; PR #5 sigue abierto sin merge y sin avanzar fases.
