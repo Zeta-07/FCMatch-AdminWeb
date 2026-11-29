@@ -1,5 +1,7 @@
 # Cierre local de Fase 1 — AdminWeb
 
+> **Publicación e integración autorizadas — 29/11/2026:** el [expediente de publicación](publicacion-fase-1-2026-11-29.md) documenta el catálogo y las puertas de cierre formal. Se conserva el historial siguiente con sus restricciones originales, anteriores a la autorización nueva.
+
 ## Seguimiento autorizado de la reserva — 29/11/2026
 
 El propietario autoriza corregir exclusivamente el arnés Frontend y repetir la aceptación afectada y toda la regresión de navegador. Causa confirmada: captura de login/refresh en segundo plano no unida a la navegación; solución: barrera explícita que propaga errores, sin interceptar respuestas ni cambiar producción o aserciones. Prueba afectada **1/1**; regresión completa **376/376**, incluido **Admin 24/24** y Web/móvil reales **3/3 cada uno**, sin fallos, omitidos, flaky ni reintentos. **Reserva global resuelta y verificada.** Admin no necesita cambios de código. Informe: `FCMatch-Frontend/docs/correccion-captura-respuesta-2026-11-29.md`. Las cifras y reserva iniciales siguientes son historia del 28/11. Se mantienen commits, Fase 2 aislada, pins del catálogo y prohibición de push/PR/fusiones.

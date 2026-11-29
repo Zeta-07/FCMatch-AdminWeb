@@ -1,6 +1,6 @@
 # FCMatch AdminWeb — Fase 0
 
-> Estado vigente: Fase 1 aprobada funcional y visualmente; [cierre local y límites de validación](docs/cierre-fase-1-2026-11-28.md). Solo commits locales autorizados, sin publicación. Los apartados iniciales siguientes conservan la fotografía histórica de Fase 0.
+> Estado vigente: Fase 1 aprobada funcional y visualmente; publicación e integración autorizadas con CI satisfactorio. [Expediente de cierre formal](docs/publicacion-fase-1-2026-11-29.md), [historia y límites](docs/cierre-fase-1-2026-11-28.md). Catálogo público y carga independiente verificados. Los apartados iniciales siguientes conservan la fotografía histórica de Fase 0.
 
 ## Mantenimiento de Fase 1
 
@@ -8,7 +8,7 @@ Solo se actualizan herramientas compatibles y tipos del contrato compartido. No 
 
 ## Skills OpenCode compartidas
 
-`opencode.json` fija nueve skills aprobadas y su política al commit real del catálogo Backend. No se duplican archivos ni se usan rutas personales. [Guía canónica y verificaciones](https://github.com/Zeta-07/FCMatch-Backend/blob/4e5a63d65e172558a18370ec6d12d2564fa8523f/docs/skills-opencode.md). La revisión está preparada localmente: HTTP y carga independiente están pendientes de publicar primero Backend y comprobar sus 121 archivos, policy y guía. Este cierre no autoriza publicación. La descarga inicial requiere OpenCode V2 y acceso HTTPS a GitHub.
+`opencode.json` fija nueve skills aprobadas y su política al commit real del catálogo Backend. No se duplican archivos ni se usan rutas personales. [Guía canónica y verificaciones de esa revisión](https://github.com/Zeta-07/FCMatch-Backend/blob/4e5a63d65e172558a18370ec6d12d2564fa8523f/docs/skills-opencode.md). HTTP de los 121 archivos, policy, guía e índice y carga OpenCode independiente verificados; Backend se publica primero. Estado actual en el [expediente de publicación](docs/publicacion-fase-1-2026-11-29.md). La descarga inicial requiere OpenCode V2 y acceso HTTPS a GitHub.
 
 Aplicación Angular 22 + Ionic 9 independiente para la futura administración del propietario. La Fase 0 prepara únicamente estructura, identidad visual, tema y conexión técnica. No existe todavía autenticación ni operaciones administrativas.
 
