@@ -1,5 +1,9 @@
 import { Component } from '@angular/core';
-import { IonButtons, IonContent, IonHeader, IonIcon, IonToolbar } from '@ionic/angular';
+import { IonButtons } from '@ionic/angular/ion-buttons';
+import { IonContent } from '@ionic/angular/ion-content';
+import { IonHeader } from '@ionic/angular/ion-header';
+import { IonIcon } from '@ionic/angular/ion-icon';
+import { IonToolbar } from '@ionic/angular/ion-toolbar';
 import { pulseOutline } from 'ionicons/icons';
 import { BrandLogo } from '../../shared/design/brand-logo';
 import { ThemeToggle } from '../../shared/design/theme-toggle';
