@@ -1,5 +1,15 @@
 # Decisiones técnicas — Fase 0
 
+## Contrato compartido de notificaciones — 29/11/2026
+
+La autorización de Fase 2 afecta a Backend y Web/móvil; AdminWeb recibe exclusivamente una copia exacta de `FCMatch-Backend/src/shared/api/types.gen.ts` en `src/app/core/api/types.gen.ts`, para mantener los modelos idénticos en los tres clientes según AGENTS 3.3. El contrato aditivo incorpora los tipos de notificaciones y conserva la identidad numérica de Fase 1 ya existente. Referencias cruzadas: contrato OpenAPI y `docs/decisiones.md` de Backend, y modelos de `FCMatch-Frontend/web` y `FCMatch-Frontend/mobile`. No hay imports entre repositorios en ejecución.
+
+Esta sincronización de tipos no implementa ni consume notificaciones en AdminWeb: no añade UI, rutas, servicios, permisos, autenticación ni funciones del propietario. Temas, marca, dependencias y lockfile permanecen intactos. Por alcance explícito, `npm outdated` se consulta y reporta sin actualizar AdminWeb. Se autorizan únicamente rama y commit locales; no push, PR, fusiones ni cambios de `main`/`develop`.
+
+La validación se limita a igualdad binaria de los cuatro modelos, tipos de aplicación, lint, formato documental y build. El archivo generado conserva las exclusiones existentes de ESLint/Prettier para no alterar el canónico. No se repiten pruebas de navegador ni se declara evidencia visual nueva: no hay cambios de interfaz ni se toca el servidor de API existente.
+
+Resultados locales: Node 26.13.0; `tsc -p tsconfig.app.json --noEmit`, `npm run lint`, Prettier sobre este documento, `npm run build` y `git diff --check` correctos; bundle inicial 437,45 kB. SHA-256 idéntico en Backend/AdminWeb/Web/móvil: `6007376B768F2699E8ECABECF9D6B2C482A58148D8AEB132D37FC709D38D0A75`. `npm outdated` devuelve código 1 por versiones posteriores de Angular/build/CLI, Ionic, Playwright, angular-eslint, ESLint, ionicons, Stylelint, TypeScript y typescript-eslint; no se modifican paquetes ni lockfile y no se afirma que AdminWeb esté actualizado.
+
 ## Aprobación personal y evolución documentada — 28/11/2026
 
 El propietario aprueba Arena Elite tras revisión personal y mantiene intacta su estética, tipografía y campos. La copia versionada de `DESIGN.md` documenta la evolución futura de los clientes: Ajustes dentro de Perfil y Buscar dentro de Amigos cuando se autoricen sus fases. Es una decisión futura, no una reorganización actual ni una modificación de la navegación propia de AdminWeb. No se adelantan funciones de Fase 10. Las optimizaciones de compilación deben mantener comportamiento y diseño, sin elevar presupuestos ni instalar dependencias. Informe coordinado: `FCMatch-Frontend/docs/arena-elite-ajustes-finales-2026-11-28.md`.
