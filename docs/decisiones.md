@@ -1,5 +1,33 @@
 # Decisiones técnicas — Fase 0
 
+## Aprobación personal y evolución documentada — 28/11/2026
+
+El propietario aprueba Arena Elite tras revisión personal y mantiene intacta su estética, tipografía y campos. La copia versionada de `DESIGN.md` documenta la evolución futura de los clientes: Ajustes dentro de Perfil y Buscar dentro de Amigos cuando se autoricen sus fases. Es una decisión futura, no una reorganización actual ni una modificación de la navegación propia de AdminWeb. No se adelantan funciones de Fase 10. Las optimizaciones de compilación deben mantener comportamiento y diseño, sin elevar presupuestos ni instalar dependencias. Informe coordinado: `FCMatch-Frontend/docs/arena-elite-ajustes-finales-2026-11-28.md`.
+
+Se sustituyen imports del barrel Ionic por exports públicos granulares de las mismas clases y providers. El build inicial final de AdminWeb baja a 437,45 kB, eliminando la advertencia original sin cambiar el presupuesto de 500 kB, CSS, componentes, navegación o funcionalidades. Regresión completa AdminWeb 24/24 y calidad estática/build correctos. El sistema común se distribuye desde los canónicos de Frontend y no se importa entre repositorios en ejecución.
+
+## Arena Elite — estructura existente, 28/11/2026
+
+El propietario aprueba las ocho referencias de Arena Elite y autoriza su implementación. `DESIGN.md` es copia versionada del documento canónico de Frontend, con componentes y estilos comunes distribuidos por `sync-design.mjs`. `themes.scss` permanece idéntico en los tres clientes; colores fijos solo allí. Se mantienen logos oficiales completos, cambio automático de logo/favicon, oscuro predeterminado y preferencia persistente; sol/luna con etiquetas accesibles en el selector.
+
+AdminWeb adapta exclusivamente `/sistema`, manteniendo «Base técnica de AdminWeb», conectividad real, mensajes y reintento. No añade autenticación, roles, CRUD, métricas, navegación de jugador ni funciones pendientes de Fase 10. No incorpora datos ficticios de las maquetas. El documento de diseño no amplía permisos ni reemplaza DERCAS. Radios, superficies, degradados y sombras comparten los tokens documentados en `FCMatch-Frontend/docs/decisiones.md` del 28/11.
+
+Pruebas del nuevo shell se suman a las existentes; validación de tipos E2E reutiliza una ruta explícita a Node types ya instalados, sin paquetes o lockfiles nuevos. No se relajan presupuestos ni workflows, no se modifica Backend Fase 2 y S7-D-001 conserva su cierre por retirada. Sin commits, push, PR, fusiones o declaración de cierre de fases. Resumen de validación en `FCMatch-Frontend/docs/arena-elite-implementacion-2026-11-28.md`.
+
+## Cierre específico S7-D-001 — 26/11/2026
+
+El propietario autoriza el cierre de S7-D-001 **por retirada del aviso, no por parche o actualización de dependencias**. Véase `FCMatch-Backend/docs/cierre-s7-d-001-2026-11-26.md`. Se conservan auditorías fallidas y excepción anteriores como historia, sin renovación; las menciones previas a abierto/alta ya no son el estado vigente. No se declara cerrada Fase 1 ni completada Fase 2.
+
+Las correcciones de contraseña autorizadas afectan solo a Web/móvil: no se crean campos, autenticación o funciones en AdminWeb. Stitch queda bloqueado antes de crear/subir/generar por no garantizar privacidad efectiva y coste adicional cero; informe en Frontend del 26/11. Temas, logos, nueve skills, fuentes de AdminWeb y Backend Fase 2 permanecen sin cambios. Sin dependencias/locks/workflows nuevos ni commits, push, PR o fusiones.
+
+## Preparación visual y skills compartidas — 25/11/2026
+
+El propietario aprueba las tres skills documentales `frontend-design`, `heuristic-evaluation` y `design-md` en el catálogo canónico de Backend, preservando originales, licencias, hashes y las seis existentes. Su disponibilidad se comprueba localmente desde AdminWeb mediante configuración privada del workspace; este repositorio conserva el SHA remoto publicado y no copia fuentes ni recibe dependencias de aplicación. Referencia: `FCMatch-Backend/docs/skills-design-installation-2026-11-25.md`.
+
+La renovación de `FCMatch-Frontend/docs/plan-renovacion-visual-2026-11-25.md` contempla la identidad común y las particularidades de AdminWeb, **sin añadir funciones del propietario todavía no definidas**. Solo se evalúa la base actual `/sistema`; no se inventan autenticación administrativa existente, campos de contraseña, notificaciones, CRUD o métricas. Ninguna dirección visual se adopta ni implementa; temas y logos permanecen intactos.
+
+La revisión específica de S7-D-001 confirma retirada upstream y cinco auditorías completas sin avisos (26/11 UTC, 25/11 local), con locks conservados. El hallazgo sigue **abierto/alta** pendiente del propietario, sin renovación de la excepción del 24/11; los resultados fallidos siguientes son históricos y se conservan. No hay cierre de fases, generación/subida Stitch, commits, push, PR ni fusiones. Referencias cruzadas: decisiones de Backend y Frontend de esta fecha.
+
 **Aceptación del propietario — 21/11/2026:** las verificaciones locales de los Bloques A–E quedan aceptadas en sus respectivos alcances, incluida la corrección mínima LF/OpenAPI. S7-D-001 continúa abierto, con severidad alta; las auditorías completas permanecen fallidas. La revisión de la excepción está prevista para el 24/11/2026, sin renovación automática. No existe conformidad técnica completa ni se autoriza publicación, integración o cierre definitivo de la Fase 1. Los estados y resultados anteriores se conservan como historial. La autorización posterior se limita a las notas documentales y los ocho commits locales en `feature/etapa-7-validacion`, sin push, PR, fusiones ni modificaciones de `main` o `develop`.
 
 ## Corrección mínima S7-E-001 — política LF y reparación acotada (21/11/2026)
