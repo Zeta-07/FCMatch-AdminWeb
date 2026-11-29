@@ -1,12 +1,18 @@
 # FCMatch AdminWeb — Fase 0
 
+> Estado vigente: Fase 1 aprobada funcional y visualmente; publicación e integración autorizadas con CI satisfactorio. [Expediente de cierre formal](docs/publicacion-fase-1-2026-11-29.md), [historia y límites](docs/cierre-fase-1-2026-11-28.md). Catálogo público y carga independiente verificados. Los apartados iniciales siguientes conservan la fotografía histórica de Fase 0.
+
+## Mantenimiento de Fase 1
+
+Solo se actualizan herramientas compatibles y tipos del contrato compartido. No se adelantan pantallas, autenticación ni permisos del propietario de Fase 10. Las operaciones de identidad marcadas `planned` aún no están implementadas en Backend. Cambios locales pendientes de revisión, sin commits/push.
+
 ## Skills OpenCode compartidas
 
-`opencode.json` carga las seis skills aprobadas y su política desde un catálogo HTTPS público de Backend, fijado a un commit. No se duplican archivos ni se usan rutas personales. [Guía canónica y verificaciones](https://github.com/Zeta-07/FCMatch-Backend/blob/ab1501182f034bde2c248ffea1e7205be8a3f472/docs/skills-opencode.md). Un clon independiente requiere OpenCode V2 y acceso HTTPS a GitHub para la descarga inicial. Fase 1 sigue sin autorización.
+`opencode.json` fija nueve skills aprobadas y su política al commit real del catálogo Backend. No se duplican archivos ni se usan rutas personales. [Guía canónica y verificaciones de esa revisión](https://github.com/Zeta-07/FCMatch-Backend/blob/4e5a63d65e172558a18370ec6d12d2564fa8523f/docs/skills-opencode.md). HTTP de los 121 archivos, policy, guía e índice y carga OpenCode independiente verificados; Backend se publica primero. Estado actual en el [expediente de publicación](docs/publicacion-fase-1-2026-11-29.md). La descarga inicial requiere OpenCode V2 y acceso HTTPS a GitHub.
 
 Aplicación Angular 22 + Ionic 9 independiente para la futura administración del propietario. La Fase 0 prepara únicamente estructura, identidad visual, tema y conexión técnica. No existe todavía autenticación ni operaciones administrativas.
 
-Requiere Node.js 26.13.0 LTS y npm 12.2.1. En el espacio de trabajo original activa herramientas con `. ../tooling/activate.ps1`.
+Requiere Node.js 26.13.0 LTS y npm 12.2.2. En el espacio de trabajo original activa herramientas con `. ../tooling/activate.ps1`.
 
 ```powershell
 npm ci

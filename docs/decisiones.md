@@ -1,5 +1,71 @@
 # Decisiones técnicas — Fase 0
 
+## Aprobación personal y evolución documentada — 28/11/2026
+
+El propietario aprueba Arena Elite tras revisión personal y mantiene intacta su estética, tipografía y campos. La copia versionada de `DESIGN.md` documenta la evolución futura de los clientes: Ajustes dentro de Perfil y Buscar dentro de Amigos cuando se autoricen sus fases. Es una decisión futura, no una reorganización actual ni una modificación de la navegación propia de AdminWeb. No se adelantan funciones de Fase 10. Las optimizaciones de compilación deben mantener comportamiento y diseño, sin elevar presupuestos ni instalar dependencias. Informe coordinado: `FCMatch-Frontend/docs/arena-elite-ajustes-finales-2026-11-28.md`.
+
+Se sustituyen imports del barrel Ionic por exports públicos granulares de las mismas clases y providers. El build inicial final de AdminWeb baja a 437,45 kB, eliminando la advertencia original sin cambiar el presupuesto de 500 kB, CSS, componentes, navegación o funcionalidades. Regresión completa AdminWeb 24/24 y calidad estática/build correctos. El sistema común se distribuye desde los canónicos de Frontend y no se importa entre repositorios en ejecución.
+
+## Arena Elite — estructura existente, 28/11/2026
+
+El propietario aprueba las ocho referencias de Arena Elite y autoriza su implementación. `DESIGN.md` es copia versionada del documento canónico de Frontend, con componentes y estilos comunes distribuidos por `sync-design.mjs`. `themes.scss` permanece idéntico en los tres clientes; colores fijos solo allí. Se mantienen logos oficiales completos, cambio automático de logo/favicon, oscuro predeterminado y preferencia persistente; sol/luna con etiquetas accesibles en el selector.
+
+AdminWeb adapta exclusivamente `/sistema`, manteniendo «Base técnica de AdminWeb», conectividad real, mensajes y reintento. No añade autenticación, roles, CRUD, métricas, navegación de jugador ni funciones pendientes de Fase 10. No incorpora datos ficticios de las maquetas. El documento de diseño no amplía permisos ni reemplaza DERCAS. Radios, superficies, degradados y sombras comparten los tokens documentados en `FCMatch-Frontend/docs/decisiones.md` del 28/11.
+
+Pruebas del nuevo shell se suman a las existentes; validación de tipos E2E reutiliza una ruta explícita a Node types ya instalados, sin paquetes o lockfiles nuevos. No se relajan presupuestos ni workflows, no se modifica Backend Fase 2 y S7-D-001 conserva su cierre por retirada. Sin commits, push, PR, fusiones o declaración de cierre de fases. Resumen de validación en `FCMatch-Frontend/docs/arena-elite-implementacion-2026-11-28.md`.
+
+## Cierre específico S7-D-001 — 26/11/2026
+
+El propietario autoriza el cierre de S7-D-001 **por retirada del aviso, no por parche o actualización de dependencias**. Véase `FCMatch-Backend/docs/cierre-s7-d-001-2026-11-26.md`. Se conservan auditorías fallidas y excepción anteriores como historia, sin renovación; las menciones previas a abierto/alta ya no son el estado vigente. No se declara cerrada Fase 1 ni completada Fase 2.
+
+Las correcciones de contraseña autorizadas afectan solo a Web/móvil: no se crean campos, autenticación o funciones en AdminWeb. Stitch queda bloqueado antes de crear/subir/generar por no garantizar privacidad efectiva y coste adicional cero; informe en Frontend del 26/11. Temas, logos, nueve skills, fuentes de AdminWeb y Backend Fase 2 permanecen sin cambios. Sin dependencias/locks/workflows nuevos ni commits, push, PR o fusiones.
+
+## Preparación visual y skills compartidas — 25/11/2026
+
+El propietario aprueba las tres skills documentales `frontend-design`, `heuristic-evaluation` y `design-md` en el catálogo canónico de Backend, preservando originales, licencias, hashes y las seis existentes. Su disponibilidad se comprueba localmente desde AdminWeb mediante configuración privada del workspace; este repositorio conserva el SHA remoto publicado y no copia fuentes ni recibe dependencias de aplicación. Referencia: `FCMatch-Backend/docs/skills-design-installation-2026-11-25.md`.
+
+La renovación de `FCMatch-Frontend/docs/plan-renovacion-visual-2026-11-25.md` contempla la identidad común y las particularidades de AdminWeb, **sin añadir funciones del propietario todavía no definidas**. Solo se evalúa la base actual `/sistema`; no se inventan autenticación administrativa existente, campos de contraseña, notificaciones, CRUD o métricas. Ninguna dirección visual se adopta ni implementa; temas y logos permanecen intactos.
+
+La revisión específica de S7-D-001 confirma retirada upstream y cinco auditorías completas sin avisos (26/11 UTC, 25/11 local), con locks conservados. El hallazgo sigue **abierto/alta** pendiente del propietario, sin renovación de la excepción del 24/11; los resultados fallidos siguientes son históricos y se conservan. No hay cierre de fases, generación/subida Stitch, commits, push, PR ni fusiones. Referencias cruzadas: decisiones de Backend y Frontend de esta fecha.
+
+**Aceptación del propietario — 21/11/2026:** las verificaciones locales de los Bloques A–E quedan aceptadas en sus respectivos alcances, incluida la corrección mínima LF/OpenAPI. S7-D-001 continúa abierto, con severidad alta; las auditorías completas permanecen fallidas. La revisión de la excepción está prevista para el 24/11/2026, sin renovación automática. No existe conformidad técnica completa ni se autoriza publicación, integración o cierre definitivo de la Fase 1. Los estados y resultados anteriores se conservan como historial. La autorización posterior se limita a las notas documentales y los ocho commits locales en `feature/etapa-7-validacion`, sin push, PR, fusiones ni modificaciones de `main` o `develop`.
+
+## Corrección mínima S7-E-001 — política LF y reparación acotada (21/11/2026)
+
+El propietario autoriza crear `.gitattributes` para imponer LF solo en los formatos de texto comprobados por Prettier, incluida `.prettierrc`, y convertir exclusivamente los seis archivos AdminWeb inventariados de CRLF a LF. Se comprueba antes de escribir que los bytes normalizados coinciden exactamente con HEAD/índice; no se reformatea contenido. Los seis archivos mantienen su contenido canónico sin añadir diffs de lógica, tema o configuración. Lockfile, modelo generado, guías excluidas y binarios quedan fuera de la corrección; no se modifica Git global ni Prettier.
+
+Backend aplica su política equivalente y actualiza solo la descripción de OpenAPI; referencias: FCMatch-Backend `docs/decisiones.md` y `docs/fase-1-etapa-7-bloque-e.md`, apartado11. Las evidencias anteriores se conservan y los hashes del árbol reparado se registran por separado. S7-D-001 sigue abierto/alta y su revisión24/11/2026 no se renueva automáticamente. Sin dependencias/lockfiles, funciones nuevas, commits, push, PR, fusiones, main, Fase2 o declaración de Fase1 completada. Esperar revisión del propietario.
+
+## Excepción temporal S7-D-001 — validación funcional local (17/11/2026)
+
+El propietario autoriza completar solo Bloque D; AdminWeb mantiene exclusivamente `/sistema`, conexión, temas/marca, modelos y compilación, sin autenticación administrativa ni Fase10. S7-D-001 (GHSA-fc5q-39xc-vjpf/CVE-2026-112366, `picomatch@4.0.7`) permanece **abierto, severidad alta**. Auditorías completas fallidas conservadas sin cambiar umbrales/CI. No se modifican producción/dependencias/lockfiles ni se autorizan downgrades, overrides, forks, parches Git o actualizaciones generales.
+
+Aprobación:17/11/2026; revisión inicial:24/11/2026, sin renovación tácita para nuevo trabajo. Suspender si cambia exposición/grafo, aparecen entradas no confiables o ejecución productiva afectada, fallan controles o surge otro bloqueante. Responsable: Zeta-07. No permite despliegue, publicación, integración, main, Bloque E/Fase2 ni aprobación completa de Fase1. Registro de controles efectivamente verificados y limitaciones: FCMatch-Backend `docs/fase-1-etapa-7-bloque-d.md`; decisión cruzada en Backend/Frontend `docs/decisiones.md`. No equivale a corregir el hallazgo.
+
+## DT-013 — Contrato aditivo de búsqueda unificada
+
+Se sincronizan exclusivamente modelos generados de OpenAPI para el filtro opcional query de GET /users. No se incorporan pantallas de búsqueda/perfil, funciones administrativas ni cambios visuales. Filtros anteriores y representaciones conservados; decisiones Backend DT-016 y Frontend DT-014. Verificar check de mantenimiento; PR #5 sigue abierto sin merge y sin avanzar fases.
+
+## DT-012 — Mantenimiento compartido de correcciones Etapa 6
+
+Se sincronizan exclusivamente modelos OpenAPI, tokens de themes.scss y componente compartido de tema con luna/sol accesible, junto con sus pruebas de infraestructura. Tokens nuevos documentados en Frontend DT-013; contrato numérico opt-in y UUID anteriores preservados según Backend DT-015. No se incorporan perfiles, búsquedas, pantallas de identidad del cliente ni funciones de administración. Logos y tema pre-render conservados; Angular 22.2.4/TS 6.0.3 mantienen excepciones aprobadas. Cambios autorizados para publicación en feature/fase-1-identidad tras todas las verificaciones, PR #5 abierto y sin merge. Etapa 6 sigue pendiente de revisión visual; no Etapa 7 ni Fase 10.
+
+## DT-011 — Modelos de Etapa 5 sin adelantar administración
+
+Etapas 3–4 aprobadas y Etapa 5 autorizada exclusivamente en Backend. Se regeneran los modelos compartidos cuya descripción de Avatar aclara S3 local real de desarrollo (HTTP solo 127.0.0.1) y R2 HTTPS para producción, integración real pendiente por decisión del propietario. AdminWeb no recibe pantallas, perfiles editables, credenciales de almacenamiento, funciones o permisos administrativos; continúa sin adelantar Fase 10. Tema/logos y excepciones Angular 22.2.4/TypeScript 6.0.3 intactos. Publicación autorizada tras verificaciones y actualización de PR #5, sin merge ni Etapa 6. Referencias: Backend DT-014/informe Etapa 5 y Frontend DT-012. Apartados anteriores históricos.
+
+## DT-010 — Publicación aprobada sin adelantar AdminWeb
+
+El propietario aprueba Etapas 1 y 2 y autoriza commits/push de los modelos, documentación y mantenimiento en `feature/fase-1-identidad`, sin fusiones ni force push. Autoriza publicaciones posteriores de etapas aprobadas con checks satisfactorios, incluida expresamente Etapa 3 al finalizar. Esto no autoriza pantallas, autenticación o permisos del propietario fuera de Fase 10. Etapa 4 requiere aprobación; no secretos. Referencias: DT-011 de Backend y Frontend.
+
+## DT-009 — Excepción Angular aprobada, sin funciones nuevas
+
+El propietario aprueba el 11/11/2026 los resultados de Etapa 1 y mantener temporalmente Angular 22.2.4. Se resuelve el pendiente histórico de DT-008; no se fuerza 22.2.5 ni se alteran dependencias incompatibles. Etapa 2 solo implementa persistencia en Backend. AdminWeb no recibe pantallas, autenticación, permisos ni modelos nuevos en esta etapa. Referencias: DT-010 de Backend y DT-010 de Frontend. Siguen prohibidos commits, push y fusiones sin autorización.
+
+## DT-008 — Mantenimiento y modelos compartidos de Fase 1
+
+AdminWeb no adelanta autenticación ni funcionalidades de Fase 10. En Etapa 1 recibe exclusivamente los tipos del contrato objetivo compartido y mantenimiento compatible: Ionic 9.0.11, Playwright 1.65.0, Prettier 3.10.0, typescript-eslint 8.72.2 y npm 12.2.2. TS 6.0.3 sigue justificado por peers `<6.1`. Angular se conserva en 22.2.4 ante ERESOLVE al intentar 22.2.5; la excepción temporal está pendiente de aprobación. La actualización global también encontró una transitoria Babel no publicada. Sin downgrade, force, legacy-peer-deps u override nuevo. Se conservan rutas, diseño, temas y logos. No se duplica contrato ni se importan fuentes de otro repositorio. Políticas y límites en `FCMatch-Backend/docs/fase-1-identidad.md` (DT-008/009), referencia DT-009 de Frontend. El contrato no implementa endpoints. Solo cambios locales autorizados; no commits, push o fusiones.
+
 ## DT-007 — Skills OpenCode sin duplicación
 
 AdminWeb consume mediante OpenCode V2 el catálogo HTTP de seis skills existentes revisadas y su política alojados en `FCMatch-Backend`, fijados a un SHA completo en `opencode.json`. No se duplican originales, lockfiles ni guías completas y no se usan rutas personales ni imports de código de aplicación entre repositorios. Un clon independiente solo necesita acceso HTTPS a GitHub para la descarga inicial del catálogo público; no se incluye una credencial. No cambia funciones, dependencias, permisos ni servidores MCP. Referencias: DT-007 de Backend y `docs/skills-opencode.md`; DT-008 de Frontend. Publicación aprobada; Fase 1 no iniciada.
