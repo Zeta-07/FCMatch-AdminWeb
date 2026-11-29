@@ -1,0 +1,176 @@
+.admin-arena-header ion-toolbar {
+  --border-color: var(--border-subtle);
+  --padding-start: 0;
+  --padding-end: 0;
+}
+
+.admin-arena-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: min(100%, 72rem);
+  margin-inline: auto;
+  padding: 0.5rem clamp(1rem, 3vw, 2.5rem);
+}
+
+.admin-arena-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+}
+
+.admin-arena-identity .arena-brand fc-brand-logo {
+  width: 5rem;
+}
+
+.admin-arena-identity .brand-mark {
+  height: auto;
+}
+
+.admin-arena-context {
+  color: var(--text-secondary);
+  border-inline-start: 1px solid var(--border-subtle);
+  padding-inline-start: 1.25rem;
+  font-size: 0.875rem;
+}
+
+.admin-arena-header ion-buttons {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.admin-arena-header ion-button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  --border-radius: var(--arena-radius-control);
+}
+
+.admin-arena-shell {
+  display: grid;
+  gap: 1.5rem;
+  width: min(100%, 72rem);
+  padding-block: clamp(1.5rem, 4vw, 3.5rem);
+}
+
+.admin-arena-intro {
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--arena-radius-panel);
+  background-color: var(--arena-hero-base);
+  background-image: var(--arena-hero-surface);
+  color: var(--arena-hero-ink);
+}
+
+.admin-arena-scope,
+.admin-arena-description {
+  margin: 0;
+  color: var(--arena-hero-muted);
+  line-height: 1.6;
+  max-width: 55ch;
+}
+
+.admin-arena-scope {
+  font-size: 0.875rem;
+}
+
+.admin-arena-intro h1 {
+  margin-block: 1.25rem;
+  max-width: 19ch;
+  font-size: clamp(2.25rem, 5vw, 3.75rem);
+  color: var(--arena-hero-ink);
+}
+
+.admin-arena-connection {
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.admin-arena-connection-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.admin-arena-connection-heading ion-icon {
+  flex-shrink: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--arena-radius-control);
+  color: var(--arena-action);
+  background: var(--bg-subtle);
+  font-size: 1.5rem;
+}
+
+.admin-arena-connection h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+
+.admin-arena-connection .muted {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.admin-arena-connection .connection-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border-color: var(--border-subtle);
+  border-radius: var(--arena-radius-control);
+}
+
+.admin-arena-connection [role='status'] {
+  flex: 1 1 16rem;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.admin-arena-connection ion-button {
+  min-height: 3.5rem;
+  max-width: 100%;
+  margin: 0;
+  --border-radius: var(--arena-radius-control);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+}
+
+.admin-arena-shell ion-button::part(native):focus-visible,
+.admin-arena-header ion-button::part(native):focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: -4px;
+}
+
+.admin-arena-note {
+  max-width: 75ch;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+@media (width <= 36rem) {
+  .admin-arena-identity {
+    display: block;
+  }
+
+  .admin-arena-context {
+    display: block;
+    border: 0;
+    padding: 0 0 0.25rem 5.25rem;
+  }
+
+  .admin-arena-connection-heading {
+    flex-direction: column;
+  }
+
+  .admin-arena-connection .connection-state ion-button {
+    width: 100%;
+  }
+}
