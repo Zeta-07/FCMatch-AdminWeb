@@ -105,3 +105,7 @@ Ruta técnica `/sistema` para comprobar API y PostgreSQL; no es una operación a
 ## DT-005 — Logo sin fondo artificial
 
 Por petición del propietario, se retiran el fondo CSS de `.brand-mark` y el token `--brand-background` en ambos temas, de forma idéntica a Web Cliente y móvil. El PNG original ya tiene transparencia real y sus copias son binariamente idénticas; no se modifica ni se genera una imagen derivada. El fondo claro procedía del estilo compartido y no de los contenedores Ionic. Se conservan diseño, colores, proporciones y tamaño de presentación. Referencia cruzada: DT-006 de `FCMatch-Frontend/docs/decisiones.md`.
+
+## Cierre autorizado de Fase 2 — 30/11/2026
+
+El propietario aprueba funcional y visualmente Fase 2 y autoriza publicar/fusionar a develop y main con todos los controles CI satisfactorios. AdminWeb participa exclusivamente como consumidor del contrato aditivo de notificaciones (`src/app/core/api/types.gen.ts`), sin bandeja, funciones administrativas ni cambios visuales. Backend se publica primero; resultados y SHA finales constan en los PR y Engram. Se preservan identidad Arena Elite y datos de desarrollo; ningún perfil privado, credencial, respaldo o dato personal se publica. La autorización no acredita por sí sola una fusión ni inicia Fase 3.
