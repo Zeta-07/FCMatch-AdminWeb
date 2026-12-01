@@ -1,5 +1,13 @@
 # Decisiones técnicas — Fase 0
 
+## Bloque B Fase 4 — mantenimiento y contrato, sin interfaz deportiva — 01/12/2026
+
+La autorización vigente permite sincronizar el contrato de torneos, no crear pantallas, navegación ni permisos deportivos en AdminWeb. Se copia el modelo canónico del Backend F4 aprobado; no hay imports entre repositorios. La configuración pública compartida incorpora opcionalmente el origen Web para enlaces del cliente móvil; AdminWeb no lo consume como función deportiva. El sistema Arena Elite y sus tokens no cambian.
+
+La auditoría inicial detecta un aviso crítico de `cross-spawn` en las dependencias anteriores. `npm update --ignore-scripts` aplica actualizaciones compatibles con los rangos existentes, sin paquetes funcionales nuevos ni cambio de stack: auditoría completa posterior cero, build/lint/formato correctos. TypeScript 7.0.2 permanece incompatible con los peers Angular/typescript-eslint; se conserva 6.0.3. Node de CI se alinea a 26.14.0 LTS y npm a 12.2.3. Los resultados históricos siguientes no sustituyen esta comprobación ni se borran. Verificación final del consumidor se registra al completar su check; sin push, PR ni fusiones.
+
+Verificación efectiva del consumidor: `npm run check` correcto (build, lint, formato y **12/12** pruebas de infraestructura/accesibilidad), auditoría completa cero. No acredita autenticación/funciones administrativas nuevas, CI remota, ni interfaz deportiva. Las advertencias NG0913 de los PNG oficiales se conservan; no se modifican logos ni se debilitan controles.
+
 ## Contrato compartido de notificaciones — 29/11/2026
 
 La autorización de Fase 2 afecta a Backend y Web/móvil; AdminWeb recibe exclusivamente una copia exacta de `FCMatch-Backend/src/shared/api/types.gen.ts` en `src/app/core/api/types.gen.ts`, para mantener los modelos idénticos en los tres clientes según AGENTS 3.3. El contrato aditivo incorpora los tipos de notificaciones y conserva la identidad numérica de Fase 1 ya existente. Referencias cruzadas: contrato OpenAPI y `docs/decisiones.md` de Backend, y modelos de `FCMatch-Frontend/web` y `FCMatch-Frontend/mobile`. No hay imports entre repositorios en ejecución.
