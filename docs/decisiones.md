@@ -130,3 +130,8 @@ Al cerrar y publicar las fases 5, 6 y 7 se planifica un despliegue anticipado en
 
 Antes de producción (Fase 11) se sustituirá el polling como mecanismo principal por SSE, con polling de respaldo y pruebas de carga, reconexión, seguridad, consumo de recursos y escalabilidad horizontal. Google Play y App Store quedan para una etapa posterior a producción. El despliegue anticipado no forma parte de la entrega de este miércoles y no se implementa en esta tarea.
 
+## Contrato de expulsión con consulta privada (07/12/2026)
+
+Se regeneran y copian los tipos OpenAPI del Backend con los nuevos endpoints `GET /tournaments/{id}/removal` y `GET /tournaments/{id}/members/{memberId}/removal`, el esquema `TournamentRemovalDetail` y los tipos de notificación de participación diferenciados. AdminWeb no incorpora pantallas, permisos, operaciones administrativas ni funciones nuevas; sigue siendo un consumidor del contrato compartido. La explicación de la baja no se expone en listados ni en respuestas públicas. Sin publicación ni fusión.
+
+
