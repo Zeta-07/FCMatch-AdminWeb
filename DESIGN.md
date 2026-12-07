@@ -10,23 +10,25 @@ Los PNG oficiales se muestran completos, proporcionales y sin filtros. La cabece
 
 ## 2. Paleta y roles
 
-Los valores viven exclusivamente en `src/styles/themes.scss`, idéntico en Web, móvil y AdminWeb. La fuente canónica es Web; distribución mediante `scripts/sync-design.mjs`, sin imports entre repositorios.
+Los valores viven exclusivamente en `src/styles/themes.scss`, idéntico en Web, móvil y AdminWeb. La fuente canónica es Web; distribución mediante `scripts/sync-design.mjs`, sin imports entre repositorios. **Unificación tri-cliente (07/12/2026):** la paleta oscura suavizada, los tokens derivados y las tipografías Manrope Variable y Barlow Condensed del prototipo aprobado se comparten ya en las tres aplicaciones; el control verifica también las dependencias y hojas de fuente.
 
 | Rol                | Oscuro    | Claro     | Uso                                            |
 | ------------------ | --------- | --------- | ---------------------------------------------- |
-| Azul noche / fondo | `#0B0F19` | `#F3F4F6` | Lienzo principal                               |
-| Superficie         | `#1E2430` | `#FFFFFF` | Formularios y grupos de contenido              |
+| Azul noche / fondo | `#18212D` | `#F3F4F6` | Lienzo principal                               |
+| Superficie         | `#253141` | `#FFFFFF` | Formularios y grupos de contenido              |
+| Superficie elevada | `#2C3A4D` | `#FFFFFF` | Tarjetas y capas                               |
 | Verde deportivo    | `#00FF87` | `#059669` | Identidad y grandes acentos                    |
 | Acción accesible   | `#00FF87` | `#047857` | Botón principal, enlace importante y selección |
 | Azul eléctrico     | `#3B82F6` | `#2563EB` | Profundidad geométrica y foco claro            |
-| Texto principal    | `#F9FAFB` | `#111827` | Títulos y contenido                            |
-| Texto secundario   | `#CBD5E1` | `#475569` | Ayuda, metadatos y etiquetas                   |
+| Texto principal    | `#F1F5F9` | `#111827` | Títulos y contenido                            |
+| Texto secundario   | `#B8C5D4` | `#475569` | Ayuda, metadatos y etiquetas                   |
+| Borde de controles | `#8299B1` | `#64748B` | Contraste de controles y separadores           |
 
 El verde principal claro sobre blanco ofrece aproximadamente 3,77:1: no se usa como texto pequeño. El tono de acción sobre blanco ofrece 5,48:1. Estados conservan success/warning/danger/locked; no se reasigna el significado del color por estética. Los degradados y sombras derivan de los tokens mediante `color-mix`, nunca de literales en componentes.
 
 ## 3. Tipografía, forma y profundidad
 
-- Familia local `system-ui, sans-serif`, sin descargas. Titular deportivo de peso 900, cursiva y tracking compacto; solo en hero y énfasis breve, nunca párrafos ni campos.
+- Familia local **Manrope Variable** para cuerpo e interfaz y **Barlow Condensed** para titulares, cifras y navegación deportiva, distribuidas con `@fontsource` y declaradas en `angular.json` de los tres clientes. Titular deportivo en cursiva y tracking compacto; solo en hero, títulos de pantalla y énfasis breve, nunca párrafos ni campos.
 - Cuerpo de 16 px y secundario de 13–14 px; reflow y zoom prevalecen sobre cualquier altura de referencia. Números públicos con cifras tabulares, siempre ocho dígitos, no UUID visible.
 - Controles de radio 16 px; paneles de 24 px; avatar circular. Altura táctil mínima de producto 44 px, acción principal 56 px. No bloquear tamaño de fuente del navegador.
 - Oscuro: planos noche/azul carbón, borde tenue y halo verde/azul muy sutil. Claro: planos blancos/gris frío, sombra difusa y acentos esmeralda; el hero Web retiene profundidad en vez de invertirlo mecánicamente.
@@ -96,3 +98,60 @@ La vista general única del torneo incorpora **Competición** sin duplicar lógi
 Foco visible en la parte nativa habilitada de Ionic, nombres accesibles, etiquetas persistentes, contraste objetivo AA sobre fondos reales y movimiento reducido. Validar oscuro/claro, teclado, 320/390/768/1440 px y reflow/zoom. No usar overflow oculto para esconder pérdida de contenido. Datos largos y errores pueden aumentar altura y deben poder desplazarse.
 
 Las capturas de referencia sirven para composición/materialidad, no para imponer datos falsos ni una altura fija. Comparación visual por inspección de la aplicación, no regeneración de maquetas. Reutilizar las suites existentes, incluyendo contraseñas/S7-B-001/S7-D-002; no bajar umbrales, relajar presupuestos o modificar workflows para obtener verde. Registrar advertencias de presupuesto y límites reales del chequeo de tipos E2E. Esta documentación no certifica WCAG global ni Android/iOS nativo.
+
+## 7. Integración móvil del prototipo de Torneos (corregida el 05/12/2026)
+
+El propietario aprobó el prototipo `prototipo-torneos-movil/` como referencia visual y de interacción **obligatoria**. La app móvil se corrigió para reproducir sus plantillas, componentes y estilos, sustituyendo las vistas intermedias anteriores por una adaptación directa conectada al Backend de Fase 7. B3 reutiliza esa base en Web y B4 unifica el sistema visual en los tres clientes.
+
+### 7.1 Estrategia de integración
+
+- Se copiaron al móvil los componentes y pantallas del prototipo (`fc-emblem`, `fc-avatar`, `fc-status`, `fc-pager`, confirmación modal, listado, vista general, inicio, formulario y detalle de partido) y se reutiliza su hoja `prototype.scss` completa, sin inventar una segunda interpretación visual.
+- La app móvil pasa a **modo Material (`md`)** de Ionic, igual que el prototipo, para que cabeceras, campos, popovers, segmentos y botones coincidan.
+- Los datos ficticios, el simulador de roles, el matraz de revisión, el reinicio de datos y los resultados simulados **no se trasladaron**. La UI consume la API real y el Backend decide permisos, estados, clasificación y avance.
+- Los tipos y el cliente API se sincronizan desde el contrato de Fase 7. `sync-tournaments.mjs` distribuye desde móvil a Web los módulos de datos, los componentes de sección y los estilos de torneo; las páginas contenedoras y la navegación de cada cliente siguen independientes.
+
+### 7.2 Identidad y tema
+
+- Manrope Variable para cuerpo y Barlow Condensed para titulares, cifras y navegación deportiva, con paquetes locales `@fontsource`.
+- Paleta oscura del prototipo: `#18212D` lienzo, `#253141` superficie, `#2C3A4D` elevada, `#00FF87` acción, `#F1F5F9` texto. El tema claro conserva la equivalencia esmeralda.
+- **Sincronizado en los tres clientes (07/12/2026):** `themes.scss`, `responsive.scss`, `arena.scss`, los componentes de `design-system/components`, los logos y las tipografías se distribuyen con `sync-design.mjs`. El control verifica además que Web, móvil y AdminWeb declaren las dependencias de `@fontsource` y las hojas de Manrope/Barlow en `angular.json`.
+- El borde de controles del tema oscuro se mantiene en `#8299B1` para conservar el objetivo AA de 3:1 sobre la superficie.
+
+### 7.3 Pantallas portadas
+
+- **Listado:** tarjetas del prototipo, filtros por segmento, paginación de cuatro y progreso solo en torneos en curso. El progreso y el campeón de las tarjetas visibles se cargan de forma diferida para no saturar la API. La cabecera muestra solo el logo oficial, ampliado, y el botón verde «+ Crear torneo» vive junto al título.
+- **Vista general:** banda de identidad, tres cifras, secciones Resumen / Tabla-Grupos-Cuadro / Eliminatorias / Partidos / Jugadores / Gestión, con la pestaña Eliminatorias conservada si existen cruces. Los jugadores retirados o expulsados conservan su nombre y una etiqueta de condición en partidos, cuadro y resultados, derivada de `participationStatus`.
+- **Inicio:** pantalla independiente con vista previa de cruces, sorteo aleatorio y edición manual tocando jugadores. La vista previa usa el mismo sembrado espejo que el Backend (`1 vs último`, `2 vs penúltimo`), por lo que coincide con el cuadro que se genera; el orden se envía como siembra manual y el Backend valida.
+- **Formulario:** nombre obligatorio, Eliminación directa por defecto, capacidad inicial de 8 con controles −/+, insignias visuales, descripción plegable y sin fecha de inicio. «Publicar torneo» envía `publication: "open"`; «Guardar borrador» envía `publication: "draft"` y conserva el torneo completo sin abrir inscripciones. Un borrador se publica después desde Resumen o Gestión.
+- **Detalle de partido:** marcador, plazo de 24 h, evidencia real con URL firmada, reporte/edición, confirmación, disputa, resolución, registro directo, tercero de confianza, historial desplegable y serie con global.
+- **Grupos:** tablas por grupo, sorteo y edición manual con intercambio de jugadores. Al cerrarse la fase regular, el Backend crea el cuadro automáticamente; la app no ofrece validar ni aprobar cruces. Un estado legado `awaiting_validation` se muestra como aviso informativo con opción de actualizar. En distribución manual se oculta el sorteo, se conserva el borrador al cambiar de modo y las instrucciones solo aparecen al editar.
+- **Gestión:** tarjetas independientes de invitación, competición, organización y cancelación; en finalizado/cancelado queda en solo lectura y sin acciones.
+- **Espectador:** vista pública reconstruida con la identidad del prototipo (banda, cifras, tablas, cuadro, calendario y resultados) usando solo endpoints `spectate`; mantiene solo lectura y oculta evidencias privadas y acciones de gestión.
+
+### 7.4 Decisiones de adaptación
+
+- La fecha de inicio desaparece del formulario; no se envía `startDate`. El historial existente se conserva.
+- El formulario separa «Publicar torneo», «Guardar borrador» y «Cancelar». El borrador es completo y persistente; publicar usa `PATCH` con `publication: "open"` y no inicia la competición. No se permite volver de abierto a borrador.
+- Los textos que mencionaban «siembra» se sustituyen por «cruces» y la competición no ofrece inicio con menos jugadores de los exigidos.
+- La transición de grupos a eliminatorias la ejecuta el Backend de forma atómica al completarse la fase regular. La app elimina los botones y llamadas de validación manual; solo refresca los datos.
+- Las estadísticas de goleador y mejor defensa y el botón «Compartir» se retiran del Resumen hasta que Fase 8 entregue `/stats` y `/summary` desde el Backend. El campeón y subcampeón siguen siendo los reales del cuadro.
+- La expulsión exige explicación de 1–500 caracteres y confirmación explícita. El Backend audita la baja con responsable, afectado, categoría, explicación y consecuencias, y envía un aviso privado genérico `participation_ended`; la app no reconstruye esa información ni muestra el motivo en la notificación.
+- Los partidos `blocked` se muestran como «Bloqueado», sin reportar ni registrar, hasta que se confirmen los partidos previos que los alimentan. El código `MATCH_BLOCKED` se traduce con el mensaje del Backend y no se confunde con `MATCH_STATE_CONFLICT`.
+- La sección Jugadores usa `participationStatus` del contrato: activos, retirados, expulsados, descalificados y el pasado legado `unknown` conservan nombre e identidad. Solo `active` cuenta para cupos, inicio, estadísticas y acciones. Un organizador o colaborador retirado conserva su rol, permisos y la sección Gestión aunque no tenga partidos. `unknown` se muestra como «Sin historial», sin inventar un retiro. Las nuevas asignaciones de colaborador solo ofrecen jugadores activos.
+- Los avisos de error y confirmación son contextuales y se limpian al navegar; las operaciones recargan los datos del torneo sin exigir refresco manual.
+
+### 7.5 Verificación
+
+- Comparación visual directa con el prototipo en 320 y 393 px, en ambos temas, para listado, formulario, resumen, inicio, tabla/grupos, cuadro, partidos, detalle, jugadores, gestión, espectador y estados finalizados/cancelados.
+- Playwright móvil con API interceptada cubre listado y paginación, identidad de expulsados, expulsión con explicación, retiro de organizador/colaborador sin partidos, borrador y publicación, `MATCH_BLOCKED`, aviso de baja, transición automática de grupos, grupos manuales, resumen sin estadísticas incompletas, cabecera, reporte con evidencia, confirmación, resolución, registro directo, espectador, 320 px y ambos temas.
+- `lint`, `format`, `build`, tipos E2E, auditoría, `sync-design --check`, `sync-identity --check` y `sync-tournaments --check` en verde. La suite completa de identidad/notificaciones no se repite en esta revisión focalizada.
+- Límites: autenticación nativa y almacenamiento seguro de Capacitor, builds Android/iOS y R2 productivo siguen fuera de este bloque. Las capturas de navegador no certifican comportamiento nativo.
+
+### 7.6 Web Cliente B3 y unificación visual B4
+
+- **Base reutilizada.** Web importa desde móvil los tipos generados, el cliente de torneos y partidos, `PrototypeStore`, los componentes `fc-avatar`, `fc-emblem`, `fc-status`, `fc-pager`, `fc-confirm-dialog`, `fc-brand` y las secciones Resumen, Tabla/Grupos, Cuadro, Partidos, Jugadores y Gestión. No se creó un segundo backend ni se duplicaron reglas competitivas.
+- **Shell Web.** Las páginas contenedoras usan `fc-page-frame` (cabecera de marca, navegación superior, campana y tema) y conservan rutas, guardas y autenticación propias de Web. `PageFrame` admite un pie proyectado para formularios y detalle de partido.
+- **Escritorio.** El contenido se limita a 82 rem con dos columnas para tarjetas de torneo, cabecera de identidad extendida, navegación de secciones en una fila y tablas/cuadro a ancho completo. En grupos, las tablas se distribuyen en dos columnas; en Gestión, las tarjetas usan dos columnas y la cancelación ocupa la fila completa. Los formularios se centran a 54 rem y sus acciones quedan alineadas a la derecha. Los modales conservan el ancho contenido del diseño móvil.
+- **Alcance funcional.** Eliminación directa, Liga y Grupos + eliminación; borradores y publicación; invitación y código; inicio; reporte con evidencia; confirmación, disputa y resolución; registro directo; evidencias privadas; auditoría; jugadores, bajas y colaboradores; notificaciones; espectador; A1–A4 y `MATCH_BLOCKED`. No se reintroduce la validación manual de cruces ni se añaden funciones de Fase 8.
+- **Unificación.** `themes.scss`, `responsive.scss`, `arena.scss`, los cuatro componentes compartidos de `design-system/components`, los logos y las hojas Manrope/Barlow son idénticos en Web, móvil y AdminWeb. AdminWeb solo recibe el sistema visual; no incorpora funciones administrativas nuevas. Login, perfil, ajustes y demás módulos de identidad conservan su composición y solo adoptan tipografía, tokens y acabados compartidos.
+- **Controles.** `sync-design.mjs` verifica tema, arena, componentes, logos, `DESIGN.md` de AdminWeb y dependencias/hojas tipográficas; `sync-tournaments.mjs` verifica los módulos y estilos compartidos de torneos desde móvil hacia Web; `sync-identity.mjs` mantiene la identidad compartida.
