@@ -121,3 +121,12 @@ El propietario aprueba funcional y visualmente Fase 2 y autoriza publicar/fusion
 ## DT-006 - Unificación visual B4 (07/12/2026)
 
 Se sincroniza AdminWeb con el sistema visual compartido aprobado en móvil/Web: `themes.scss` con paleta oscura suavizada (`#18212D`, `#253141`, `#2C3A4D`, `#00FF87`, `#F1F5F9`, `#8299B1`), `arena.scss`, `responsive.scss`, los cuatro componentes de `design-system/components`, logos oficiales, `DESIGN.md` y las tipografías locales Manrope Variable y Barlow Condensed mediante `@fontsource`. No se añaden pantallas, rutas, servicios, permisos ni funciones administrativas; la vista existente de infraestructura conserva su alcance. `sync-design.mjs --check` verifica tema, componentes, logos, documentación y dependencias/hojas tipográficas. El arranque local apunta al Backend demo y muestra API/PostgreSQL conectados. Sin publicación ni fusión.
+
+## DT-WS-002 — Despliegue anticipado, entornos y sincronización escalable (07/12/2026)
+
+Decisión del propietario, exclusivamente de planificación. No autoriza contratar servicios, configurar infraestructura, desplegar, publicar ni añadir funciones administrativas. Referencia cruzada: DT-WS-002 del espacio de trabajo y la misma decisión en Backend y Frontend.
+
+Al cerrar y publicar las fases 5, 6 y 7 se planifica un despliegue anticipado en staging remoto con CI/CD que incluye Backend, PostgreSQL, almacenamiento, correo, Web Cliente, AdminWeb y APK de pruebas. Antes de seleccionar proveedores se evaluarán alternativas, costos y planes gratuitos (límites, región y latencia, respaldo, seguridad y salida). El desarrollo local se mantiene; staging se asocia a `develop` y producción a `main`. AdminWeb conserva su CI/CD y su alcance actual: solo recibe el sistema visual y la infraestructura compartida, sin operaciones administrativas nuevas.
+
+Antes de producción (Fase 11) se sustituirá el polling como mecanismo principal por SSE, con polling de respaldo y pruebas de carga, reconexión, seguridad, consumo de recursos y escalabilidad horizontal. Google Play y App Store quedan para una etapa posterior a producción. El despliegue anticipado no forma parte de la entrega de este miércoles y no se implementa en esta tarea.
+
