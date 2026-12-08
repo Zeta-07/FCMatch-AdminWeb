@@ -133,5 +133,3 @@ Antes de producción (Fase 11) se sustituirá el polling como mecanismo principa
 ## Contrato de expulsión con consulta privada (07/12/2026)
 
 Se regeneran y copian los tipos OpenAPI del Backend con los nuevos endpoints `GET /tournaments/{id}/removal` y `GET /tournaments/{id}/members/{memberId}/removal`, el esquema `TournamentRemovalDetail` y los tipos de notificación de participación diferenciados. AdminWeb no incorpora pantallas, permisos, operaciones administrativas ni funciones nuevas; sigue siendo un consumidor del contrato compartido. La explicación de la baja no se expone en listados ni en respuestas públicas. Sin publicación ni fusión.
-
-
