@@ -117,3 +117,23 @@ Por petición del propietario, se retiran el fondo CSS de `.brand-mark` y el tok
 ## Cierre autorizado de Fase 2 — 30/11/2026
 
 El propietario aprueba funcional y visualmente Fase 2 y autoriza publicar/fusionar a develop y main con todos los controles CI satisfactorios. AdminWeb participa exclusivamente como consumidor del contrato aditivo de notificaciones (`src/app/core/api/types.gen.ts`), sin bandeja, funciones administrativas ni cambios visuales. Backend se publica primero; resultados y SHA finales constan en los PR y Engram. Se preservan identidad Arena Elite y datos de desarrollo; ningún perfil privado, credencial, respaldo o dato personal se publica. La autorización no acredita por sí sola una fusión ni inicia Fase 3.
+
+## DT-006 - Unificación visual B4 (07/12/2026)
+
+Se sincroniza AdminWeb con el sistema visual compartido aprobado en móvil/Web: `themes.scss` con paleta oscura suavizada (`#18212D`, `#253141`, `#2C3A4D`, `#00FF87`, `#F1F5F9`, `#8299B1`), `arena.scss`, `responsive.scss`, los cuatro componentes de `design-system/components`, logos oficiales, `DESIGN.md` y las tipografías locales Manrope Variable y Barlow Condensed mediante `@fontsource`. No se añaden pantallas, rutas, servicios, permisos ni funciones administrativas; la vista existente de infraestructura conserva su alcance. `sync-design.mjs --check` verifica tema, componentes, logos, documentación y dependencias/hojas tipográficas. El arranque local apunta al Backend demo y muestra API/PostgreSQL conectados. Sin publicación ni fusión.
+
+## DT-WS-002 — Despliegue anticipado, entornos y sincronización escalable (07/12/2026)
+
+Decisión del propietario, exclusivamente de planificación. No autoriza contratar servicios, configurar infraestructura, desplegar, publicar ni añadir funciones administrativas. Referencia cruzada: DT-WS-002 del espacio de trabajo y la misma decisión en Backend y Frontend.
+
+Al cerrar y publicar las fases 5, 6 y 7 se planifica un despliegue anticipado en staging remoto con CI/CD que incluye Backend, PostgreSQL, almacenamiento, correo, Web Cliente, AdminWeb y APK de pruebas. Antes de seleccionar proveedores se evaluarán alternativas, costos y planes gratuitos (límites, región y latencia, respaldo, seguridad y salida). El desarrollo local se mantiene; staging se asocia a `develop` y producción a `main`. AdminWeb conserva su CI/CD y su alcance actual: solo recibe el sistema visual y la infraestructura compartida, sin operaciones administrativas nuevas.
+
+Antes de producción (Fase 11) se sustituirá el polling como mecanismo principal por SSE, con polling de respaldo y pruebas de carga, reconexión, seguridad, consumo de recursos y escalabilidad horizontal. Google Play y App Store quedan para una etapa posterior a producción. El despliegue anticipado no forma parte de la entrega de este miércoles y no se implementa en esta tarea.
+
+## Contrato de expulsión con consulta privada (07/12/2026)
+
+Se regeneran y copian los tipos OpenAPI del Backend con los nuevos endpoints `GET /tournaments/{id}/removal` y `GET /tournaments/{id}/members/{memberId}/removal`, el esquema `TournamentRemovalDetail` y los tipos de notificación de participación diferenciados. AdminWeb no incorpora pantallas, permisos, operaciones administrativas ni funciones nuevas; sigue siendo un consumidor del contrato compartido. La explicación de la baja no se expone en listados ni en respuestas públicas. Sin publicación ni fusión.
+
+## B5 — validación integral y contrato compartido (08/12/2026)
+
+Regresión de cierre sin cambios funcionales en AdminWeb: `npm run check` con API simulada 12/12, lint, formato, build y auditoría sin vulnerabilidades. Los tipos OpenAPI coinciden con Backend, Web y móvil; el tema compartido coincide (SHA-256 `453e2431…`). Se ajustó únicamente el formato de `docs/decisiones.md`. La suite heredada de torneos y las pruebas reales de la UI F4 se retiraron del Frontend; AdminWeb no se ve afectado. Informe en `FCMatch-Frontend/docs/b5-validacion-integral-2026-12-08.md`. Sin publicación ni fusión.
