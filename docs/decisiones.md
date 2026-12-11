@@ -137,3 +137,7 @@ Se regeneran y copian los tipos OpenAPI del Backend con los nuevos endpoints `GE
 ## B5 — validación integral y contrato compartido (08/12/2026)
 
 Regresión de cierre sin cambios funcionales en AdminWeb: `npm run check` con API simulada 12/12, lint, formato, build y auditoría sin vulnerabilidades. Los tipos OpenAPI coinciden con Backend, Web y móvil; el tema compartido coincide (SHA-256 `453e2431…`). Se ajustó únicamente el formato de `docs/decisiones.md`. La suite heredada de torneos y las pruebas reales de la UI F4 se retiraron del Frontend; AdminWeb no se ve afectado. Informe en `FCMatch-Frontend/docs/b5-validacion-integral-2026-12-08.md`. Sin publicación ni fusión.
+
+## B6 - publicación y cierre técnico de las fases 5-7 (11/12/2026)
+
+Se fusionó el PR #12 en `develop` (`62dfe36`) con la sincronización del contrato y del sistema visual de las fases 5-7, sin funciones administrativas nuevas. CI de PR y develop verdes (`npm run check` 12/12 y `npm audit`). `css-what` 8.1.0 corrige la vulnerabilidad moderada detectada antes de publicar. La aceptación real de torneos v2 se ejecutó en el repositorio Frontend contra la referencia publicada del Backend `a8dece128f579f53fcb83e4bcf56ad391ccdc032`. La promoción a `main` usa el mismo árbol validado. Sin staging ni fases posteriores. Referencia: `FCMatch-Frontend/docs/b6-publicacion-fases-5-7-2026-12-11.md`.
