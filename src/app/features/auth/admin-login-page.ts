@@ -9,7 +9,7 @@ import { IonHeader } from '@ionic/angular/ion-header';
 import { IonToolbar } from '@ionic/angular/ion-toolbar';
 import { BrandLogo } from '../../shared/design/brand-logo';
 import { ThemeToggle } from '../../shared/design/theme-toggle';
-import { ArenaHero } from '../../shared/design/arena-hero';
+import { AdminHero } from '../../shared/admin/admin-hero';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { TextField } from '../../shared/identity/text-field';
 import { Feedback } from '../../shared/identity/feedback';
@@ -27,7 +27,7 @@ import { adminErrorMessage } from '../../core/api/admin-auth-api';
     IonButton,
     BrandLogo,
     ThemeToggle,
-    ArenaHero,
+    AdminHero,
     TextField,
     Feedback,
     FormField,
@@ -47,14 +47,12 @@ import { adminErrorMessage } from '../../core/api/admin-auth-api';
 
     <ion-content class="admin-arena-content">
       <main class="admin-auth-shell">
-        <fc-arena-hero />
+        <fc-admin-hero />
         <section class="arena-panel admin-auth-card" aria-labelledby="admin-login-title">
           <header class="admin-form-heading">
-            <p class="admin-eyebrow">Acceso exclusivo del propietario</p>
+            <p class="admin-eyebrow">Panel del propietario</p>
             <h1 id="admin-login-title">Iniciar sesión</h1>
-            <p class="muted">
-              Ingresa tus credenciales administrativas para continuar al segundo factor TOTP.
-            </p>
+            <p class="muted">Ingresa tus credenciales para continuar al segundo factor.</p>
           </header>
 
           <form (submit)="send($event)" novalidate [attr.aria-busy]="busy()">
@@ -76,9 +74,15 @@ import { adminErrorMessage } from '../../core/api/admin-auth-api';
           </form>
 
           <p class="admin-auth-note muted">
-            Sin registro público ni recuperación por correo. Ante pérdida de credenciales o del
-            autenticador, utiliza el procedimiento excepcional por CLI operativa.
+            Acceso restringido al propietario. Sin registro público.
           </p>
+          <details class="admin-details">
+            <summary>¿Perdiste tu contraseña o autenticador?</summary>
+            <p class="muted">
+              No existe recuperación por correo. Ejecuta <code>admin:recover</code> desde el
+              servidor para restablecer el acceso y verificar un nuevo factor MFA.
+            </p>
+          </details>
         </section>
       </main>
     </ion-content>
@@ -143,13 +147,11 @@ export class AdminLoginPage extends AccessiblePage {
         await this.router.navigateByUrl('/verificacion-mfa', { replaceUrl: true });
       } catch (error) {
         if (isApiUnavailableError(error)) {
-          this.error.set(
-            'La API administrativa no está disponible temporalmente. Inténtalo de nuevo en unos instantes.',
-          );
+          this.error.set('API no disponible temporalmente. Reintenta en unos instantes.');
         } else if (error instanceof HttpErrorResponse && error.status === 401) {
           this.error.set('Correo o contraseña incorrectos.');
         } else {
-          this.error.set(adminErrorMessage(error, 'No se pudo iniciar la verificación.'));
+          this.error.set(adminErrorMessage(error, 'No se pudo iniciar sesión.'));
         }
       } finally {
         this.fields.password().reset('');

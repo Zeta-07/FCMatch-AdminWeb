@@ -52,7 +52,7 @@ import { AdminSession } from '../../core/session/admin-session';
             <p class="muted">
               {{
                 session.unavailabilityMessage() ||
-                  'La API administrativa no responde en este momento. Tu sesión no se ha marcado como revocada.'
+                  'La API administrativa no responde. Tu sesión no ha sido revocada.'
               }}
             </p>
           </div>
@@ -60,19 +60,33 @@ import { AdminSession } from '../../core/session/admin-session';
           <div class="admin-detail-box">
             @if (session.refreshFailure() === 'ambiguous') {
               <p>
-                <strong>Estado técnico: resultado de renovación ambiguo.</strong>
-                Se interrumpió el transporte durante la rotación del token de refresco. Para evitar
-                una revocación por detección de reutilización, AdminWeb no reenvía la renovación
-                automáticamente.
+                <strong>Corte ambiguo durante la renovación.</strong>
+                No reintentamos automáticamente para proteger tu sesión; vuelve a iniciar sesión si
+                el servicio ya respondió.
               </p>
             } @else {
               <p>
-                <strong>Estado técnico: rollback confirmado o sin envío de renovación.</strong>
-                El token de sesión no fue consumido. Cuando la API vuelva a responder podrás retomar
-                tu sesión sin volver a autenticarte.
+                <strong>Tu sesión no fue consumida.</strong>
+                Cuando el servicio vuelva a responder podrás continuar sin autenticarte de nuevo.
               </p>
             }
           </div>
+
+          <details class="admin-details">
+            <summary>Detalles técnicos del estado</summary>
+            @if (session.refreshFailure() === 'ambiguous') {
+              <p class="muted">
+                Estado: resultado de renovación ambiguo. Se interrumpió el transporte durante la
+                rotación del token de refresco; evitar el reenvío automático previene revocaciones
+                por detección de reutilización.
+              </p>
+            } @else {
+              <p class="muted">
+                Estado: rollback confirmado o fallo previo al envío de renovación. El servidor no
+                consumió el token vigente ni revocó la familia de sesión.
+              </p>
+            }
+          </details>
 
           <fc-feedback [busy]="checking()" [message]="probeNote()" />
 

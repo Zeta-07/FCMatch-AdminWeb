@@ -64,21 +64,21 @@ export function adminErrorMessage(
   fallback = 'No se pudo completar la operación.',
 ): string {
   if (isApiUnavailableError(error)) {
-    return 'La API no está disponible temporalmente. Tu sesión no se ha revocado; inténtalo de nuevo en unos instantes.';
+    return 'API no disponible temporalmente. Tu sesión sigue intacta.';
   }
   if (!(error instanceof HttpErrorResponse)) return fallback;
   const code = apiErrorCode(error);
   const backendMessage = (error.error as { error?: { message?: string } } | null)?.error?.message;
-  if (error.status === 429) return 'Demasiados intentos. Espera unos minutos antes de reintentar.';
+  if (error.status === 429) return 'Demasiados intentos. Espera unos minutos.';
   if (error.status === 403 && code === 'ADMIN_REAUTH_REQUIRED') {
-    return 'Confirma tu identidad reciente (contraseña y código TOTP) para continuar.';
+    return 'Confirma tu identidad reciente para continuar.';
   }
   if (error.status === 403 && code === 'CSRF_INVALID') {
-    return 'La protección de la solicitud caducó. Intenta nuevamente.';
+    return 'La verificación de seguridad caducó. Reintenta.';
   }
   if (backendMessage) return backendMessage;
-  if (error.status === 401) return 'No se pudo autenticar la solicitud administrativa.';
-  if (error.status === 422) return 'Revisa los datos del formulario.';
+  if (error.status === 401) return 'No se pudo autenticar la solicitud.';
+  if (error.status === 422) return 'Revisa los datos ingresados.';
   return fallback;
 }
 

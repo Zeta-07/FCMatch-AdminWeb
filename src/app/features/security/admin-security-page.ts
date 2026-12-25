@@ -13,6 +13,7 @@ import {
   terminalOutline,
 } from 'ionicons/icons';
 import { AdminShell } from '../../shared/admin/admin-shell';
+import { TotpQr } from '../../shared/admin/totp-qr';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { TextField } from '../../shared/identity/text-field';
 import { Feedback } from '../../shared/identity/feedback';
@@ -24,17 +25,16 @@ import type { AdminTotpSetupResponse } from '../../core/api/types.gen';
 @Component({
   selector: 'app-admin-security-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AdminShell, TextField, Feedback, FormField, IonButton, IonIcon],
+  imports: [AdminShell, TotpQr, TextField, Feedback, FormField, IonButton, IonIcon],
   template: `
     <fc-admin-shell>
       <section class="admin-page-stack" aria-labelledby="admin-security-title">
         <header class="admin-page-header">
           <div>
-            <p class="admin-eyebrow">Protección de la cuenta del propietario</p>
+            <p class="admin-eyebrow">Panel del propietario</p>
             <h1 id="admin-security-title" class="arena-display">Seguridad</h1>
             <p class="muted">
-              Gestiona tu contraseña, la rotación voluntaria del autenticador TOTP, los códigos de
-              recuperación y la sesión administrativa activa.
+              Contraseña, autenticador TOTP, códigos de recuperación y sesión activa.
             </p>
           </div>
           <div class="admin-reauth-status">
@@ -68,8 +68,7 @@ import type { AdminTotpSetupResponse } from '../../core/api/types.gen';
               <div>
                 <h2 id="sec-password-title">Cambiar contraseña</h2>
                 <p class="muted">
-                  Requiere reautenticación reciente. Al confirmar, se revocará la sesión activa y
-                  deberás iniciar sesión nuevamente.
+                  Requiere reautenticación reciente. Al confirmar se cerrará tu sesión actual.
                 </p>
               </div>
             </div>
@@ -108,15 +107,14 @@ import type { AdminTotpSetupResponse } from '../../core/api/types.gen';
               <div>
                 <h2 id="sec-totp-title">Rotación voluntaria de TOTP</h2>
                 <p class="muted">
-                  Cambia de dispositivo autenticador sin perder protección: el factor actual sigue
-                  activo hasta que confirmes un código del nuevo dispositivo.
+                  Tu autenticador actual sigue activo hasta confirmar un código del nuevo.
                 </p>
               </div>
             </div>
 
             @if (!totpSetup()) {
               <p class="muted">
-                Estado actual:
+                Estado:
                 <strong>
                   {{
                     session.session()?.totpConfigured
@@ -136,37 +134,42 @@ import type { AdminTotpSetupResponse } from '../../core/api/types.gen';
               @if (totpSetup(); as setup) {
                 <div class="admin-totp-setup-box">
                   <p class="admin-setup-step">
-                    <strong>Paso 1:</strong> Añade esta clave en tu nueva aplicación autenticadora
-                    (RFC 6238 · SHA-1 · 6 dígitos · 30 s).
+                    <strong>Paso 1:</strong> Escanea este código QR generado localmente con tu
+                    aplicación autenticadora.
                   </p>
-                  <dl class="admin-secret-list">
-                    <div>
-                      <dt>Clave manual (Base32)</dt>
-                      <dd class="admin-mono-value">{{ setup.manualSecret }}</dd>
+                  <fc-totp-qr [uri]="setup.otpauthUri" />
+                  <details class="admin-details">
+                    <summary>Configuración manual (clave Base32 y URI)</summary>
+                    <p class="muted">RFC 6238 · SHA-1 · 6 dígitos · 30 s.</p>
+                    <dl class="admin-secret-list">
+                      <div>
+                        <dt>Clave manual (Base32)</dt>
+                        <dd class="admin-mono-value">{{ setup.manualSecret }}</dd>
+                      </div>
+                      <div>
+                        <dt>URI otpauth</dt>
+                        <dd class="admin-mono-value">{{ setup.otpauthUri }}</dd>
+                      </div>
+                    </dl>
+                    <div class="admin-action-row">
+                      <ion-button
+                        type="button"
+                        fill="outline"
+                        (click)="copyTotpText(setup.manualSecret, 'Clave manual copiada.')"
+                      >
+                        <ion-icon slot="start" [icon]="copyIcon" aria-hidden="true" />
+                        <span>Copiar clave manual</span>
+                      </ion-button>
+                      <ion-button
+                        type="button"
+                        fill="outline"
+                        (click)="copyTotpText(setup.otpauthUri, 'URI otpauth copiada.')"
+                      >
+                        <ion-icon slot="start" [icon]="copyIcon" aria-hidden="true" />
+                        <span>Copiar URI otpauth</span>
+                      </ion-button>
                     </div>
-                    <div>
-                      <dt>URI otpauth</dt>
-                      <dd class="admin-mono-value">{{ setup.otpauthUri }}</dd>
-                    </div>
-                  </dl>
-                  <div class="admin-action-row">
-                    <ion-button
-                      type="button"
-                      fill="outline"
-                      (click)="copyTotpText(setup.manualSecret, 'Clave manual copiada.')"
-                    >
-                      <ion-icon slot="start" [icon]="copyIcon" aria-hidden="true" />
-                      <span>Copiar clave manual</span>
-                    </ion-button>
-                    <ion-button
-                      type="button"
-                      fill="outline"
-                      (click)="copyTotpText(setup.otpauthUri, 'URI otpauth copiada.')"
-                    >
-                      <ion-icon slot="start" [icon]="copyIcon" aria-hidden="true" />
-                      <span>Copiar URI otpauth</span>
-                    </ion-button>
-                  </div>
+                  </details>
                 </div>
 
                 <form
@@ -182,7 +185,7 @@ import type { AdminTotpSetupResponse } from '../../core/api/types.gen';
                     [maxlength]="6"
                     [digitsOnly]="true"
                     placeholder="000000"
-                    helper="Al confirmar se revocará el autenticador anterior y se emitirán 10 nuevos códigos de recuperación."
+                    helper="Revoca el autenticador previo y genera 10 códigos nuevos."
                     [formField]="totpFields.code"
                   />
                   <fc-feedback
@@ -215,9 +218,9 @@ import type { AdminTotpSetupResponse } from '../../core/api/types.gen';
               <div>
                 <h2 id="sec-recovery-title">Códigos de recuperación</h2>
                 <p class="muted">
-                  Disponibles actualmente:
+                  Disponibles:
                   <strong>{{ session.session()?.remainingRecoveryCodes ?? 0 }} de 10</strong>.
-                  Regenerar revoca inmediatamente todos los códigos previos no usados.
+                  Regenerar invalida los códigos previos.
                 </p>
               </div>
             </div>
@@ -229,8 +232,7 @@ import type { AdminTotpSetupResponse } from '../../core/api/types.gen';
                 aria-label="Nuevos códigos de recuperación"
               >
                 <p class="admin-codes-warning">
-                  <strong>Guarda estos 10 códigos ahora.</strong> Por seguridad no volverán a
-                  mostrarse tras cerrar o salir de esta vista.
+                  <strong>Guarda estos 10 códigos ahora.</strong> No volverán a mostrarse al salir.
                 </p>
                 <ol class="admin-codes-grid">
                   @for (code of revealedCodes(); track code) {
@@ -275,22 +277,20 @@ import type { AdminTotpSetupResponse } from '../../core/api/types.gen';
               <div>
                 <h2 id="sec-session-title">Sesión única y recuperación excepcional</h2>
                 <p class="muted">
-                  AdminWeb mantiene una única familia de sesión activa (compatible con varias
-                  pestañas del mismo navegador). El refresco automático y el polling no extienden el
-                  límite de inactividad (30 min).
+                  Sesión única activa compatible con varias pestañas. El refresco automático no
+                  extiende la inactividad (30 min).
                 </p>
               </div>
             </div>
 
-            <div class="admin-detail-box">
-              <p>
-                <strong>Recuperación excepcional (solo CLI operativa):</strong> ante pérdida del
-                autenticador o de la contraseña, no existe enlace público por correo. Se ejecuta
-                exclusivamente desde servidor mediante <code>admin:recover</code>, revocando todas
-                las sesiones y exigiendo verificar un nuevo factor MFA antes de mantener la cuenta
-                activa.
+            <details class="admin-details">
+              <summary>Recuperación excepcional por CLI</summary>
+              <p class="muted">
+                Sin recuperación por correo. Ante pérdida total del acceso, ejecuta
+                <code>admin:recover</code> desde el servidor: revoca todas las sesiones y exige
+                verificar un nuevo factor MFA.
               </p>
-            </div>
+            </details>
 
             <fc-feedback [busy]="logoutBusy()" [error]="logoutError()" />
 
@@ -384,10 +384,10 @@ export class AdminSecurityPage extends AccessiblePage {
 
   async openManualReauth() {
     const ok = await this.session.requestReauthentication(
-      'Confirma tu contraseña y código TOTP actual para renovar la ventana de reautenticación reciente (15 min).',
+      'Confirma tu contraseña y código TOTP (vigente 15 min).',
     );
     if (ok) {
-      this.pwdMessage.set('Identidad reciente confirmada por 15 minutos.');
+      this.pwdMessage.set('Identidad confirmada por 15 minutos.');
     }
   }
 
@@ -423,11 +423,9 @@ export class AdminSecurityPage extends AccessiblePage {
         );
       } catch (error) {
         if (error instanceof HttpErrorResponse && apiErrorCode(error) === 'ADMIN_REAUTH_REQUIRED') {
-          this.pwdError.set(
-            'Tu ventana de reautenticación venció. Confirma tu identidad y vuelve a enviar el cambio.',
-          );
+          this.pwdError.set('Ventana vencida. Confirma tu identidad y reenvía.');
           await this.session.requestReauthentication(
-            'Confirma tu identidad reciente y luego vuelve a pulsar «Actualizar contraseña».',
+            'Confirma tu identidad para cambiar la contraseña.',
           );
         } else {
           this.pwdError.set(adminErrorMessage(error, 'No se pudo actualizar la contraseña.'));
@@ -456,10 +454,10 @@ export class AdminSecurityPage extends AccessiblePage {
       this.totpSetup.set(setup);
     } catch (error) {
       if (error instanceof HttpErrorResponse && apiErrorCode(error) === 'ADMIN_REAUTH_REQUIRED') {
-        this.totpError.set('Confirma tu identidad reciente y vuelve a iniciar la rotación.');
+        this.totpError.set('Confirma tu identidad y vuelve a iniciar.');
         await this.session.requestReauthentication();
       } else {
-        this.totpError.set(adminErrorMessage(error, 'No se pudo iniciar la rotación de TOTP.'));
+        this.totpError.set(adminErrorMessage(error, 'No se pudo iniciar la rotación TOTP.'));
       }
     } finally {
       this.totpBusy.set(false);
@@ -486,9 +484,7 @@ export class AdminSecurityPage extends AccessiblePage {
         this.totpSetup.set(undefined);
         this.totpModel.set({ code: '' });
         this.revealedCodes.set(result.recoveryCodes);
-        this.totpMessage.set(
-          'Autenticador TOTP actualizado. Guarda los 10 nuevos códigos de recuperación mostrados abajo.',
-        );
+        this.totpMessage.set('TOTP actualizado. Guarda los 10 nuevos códigos abajo.');
         const current = this.session.session();
         if (current) {
           this.session.session.set({
@@ -499,10 +495,10 @@ export class AdminSecurityPage extends AccessiblePage {
         }
       } catch (error) {
         if (error instanceof HttpErrorResponse && apiErrorCode(error) === 'ADMIN_REAUTH_REQUIRED') {
-          this.totpError.set('Confirma tu identidad reciente y vuelve a confirmar el código.');
+          this.totpError.set('Confirma tu identidad y reenvía el código.');
           await this.session.requestReauthentication();
         } else {
-          this.totpError.set(adminErrorMessage(error, 'No se pudo confirmar el nuevo código.'));
+          this.totpError.set(adminErrorMessage(error, 'Código inválido o expirado.'));
         }
       } finally {
         this.totpFields.code().reset('');
@@ -545,12 +541,10 @@ export class AdminSecurityPage extends AccessiblePage {
       }
     } catch (error) {
       if (error instanceof HttpErrorResponse && apiErrorCode(error) === 'ADMIN_REAUTH_REQUIRED') {
-        this.recoveryError.set('Confirma tu identidad reciente y vuelve a regenerar los códigos.');
+        this.recoveryError.set('Confirma tu identidad y vuelve a regenerar.');
         await this.session.requestReauthentication();
       } else {
-        this.recoveryError.set(
-          adminErrorMessage(error, 'No se pudieron regenerar los códigos de recuperación.'),
-        );
+        this.recoveryError.set(adminErrorMessage(error, 'No se pudieron regenerar los códigos.'));
       }
     } finally {
       this.recoveryBusy.set(false);
@@ -567,12 +561,12 @@ export class AdminSecurityPage extends AccessiblePage {
       this.totpError.set('');
       this.totpMessage.set(confirmation);
     } catch {
-      this.totpError.set('No se pudo copiar al portapapeles; selecciona y copia manualmente.');
+      this.totpError.set('No se pudo copiar. Cópialo manualmente.');
     }
   }
 
   async copyAllCodes() {
-    await this.copyText(this.revealedCodes().join('\n'), '10 códigos copiados al portapapeles.');
+    await this.copyText(this.revealedCodes().join('\n'), '10 códigos copiados.');
   }
 
   async copyText(text: string, confirmation: string) {
@@ -581,7 +575,7 @@ export class AdminSecurityPage extends AccessiblePage {
       this.recoveryError.set('');
       this.recoveryMessage.set(confirmation);
     } catch {
-      this.recoveryError.set('No se pudo copiar al portapapeles; selecciona y copia manualmente.');
+      this.recoveryError.set('No se pudo copiar. Cópialo manualmente.');
     }
   }
 

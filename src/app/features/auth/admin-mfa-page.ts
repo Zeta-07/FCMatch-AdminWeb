@@ -9,7 +9,7 @@ import { IonHeader } from '@ionic/angular/ion-header';
 import { IonToolbar } from '@ionic/angular/ion-toolbar';
 import { BrandLogo } from '../../shared/design/brand-logo';
 import { ThemeToggle } from '../../shared/design/theme-toggle';
-import { ArenaHero } from '../../shared/design/arena-hero';
+import { AdminHero } from '../../shared/admin/admin-hero';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { TextField } from '../../shared/identity/text-field';
 import { Feedback } from '../../shared/identity/feedback';
@@ -29,7 +29,7 @@ import { adminErrorMessage } from '../../core/api/admin-auth-api';
     RouterLink,
     BrandLogo,
     ThemeToggle,
-    ArenaHero,
+    AdminHero,
     TextField,
     Feedback,
     FormField,
@@ -49,7 +49,7 @@ import { adminErrorMessage } from '../../core/api/admin-auth-api';
 
     <ion-content class="admin-arena-content">
       <main class="admin-auth-shell">
-        <fc-arena-hero />
+        <fc-admin-hero />
         <section class="arena-panel admin-auth-card" aria-labelledby="admin-mfa-title">
           <header class="admin-form-heading">
             <p class="admin-eyebrow">Segundo factor obligatorio</p>
@@ -58,10 +58,9 @@ import { adminErrorMessage } from '../../core/api/admin-auth-api';
             </h1>
             <p class="muted">
               @if (mode() === 'totp') {
-                Introduce el código de 6 dígitos generado por tu aplicación autenticadora.
+                Introduce el código de 6 dígitos de tu autenticador.
               } @else {
-                Introduce uno de tus códigos de recuperación de un solo uso. El acceso con código de
-                respaldo exigirá reautenticación para operaciones sensibles.
+                Introduce un código de un solo uso. Exigirá reautenticación para cambios sensibles.
               }
             </p>
           </header>
@@ -76,7 +75,7 @@ import { adminErrorMessage } from '../../core/api/admin-auth-api';
                 [maxlength]="6"
                 [digitsOnly]="true"
                 placeholder="000000"
-                helper="Conserva los ceros iniciales. Cada código solo puede usarse una vez."
+                helper="Conserva los ceros iniciales."
                 [formField]="totpFields.code"
               />
               <fc-feedback [busy]="busy()" [error]="error()" />
@@ -91,7 +90,7 @@ import { adminErrorMessage } from '../../core/api/admin-auth-api';
                 type="text"
                 autocomplete="off"
                 placeholder="XXXX-XXXX-XXXX-XXXX"
-                helper="16 caracteres Base32 (se consumirá de inmediato)."
+                helper="16 caracteres Base32 (se consume al usarlo)."
                 [formField]="recoveryFields.code"
               />
               <fc-feedback [busy]="busy()" [error]="error()" />
@@ -225,9 +224,7 @@ export class AdminMfaPage extends AccessiblePage {
 
   private handleMfaError(error: unknown) {
     if (isApiUnavailableError(error)) {
-      this.error.set(
-        'La API no está disponible temporalmente. Conserva el desafío y vuelve a intentarlo.',
-      );
+      this.error.set('API no disponible temporalmente. Reintenta sin recargar.');
       return;
     }
     if (error instanceof HttpErrorResponse && error.status === 401) {
@@ -238,6 +235,6 @@ export class AdminMfaPage extends AccessiblePage {
       }
       return;
     }
-    this.error.set(adminErrorMessage(error, 'No se pudo completar la verificación.'));
+    this.error.set(adminErrorMessage(error, 'No se pudo verificar el código.'));
   }
 }

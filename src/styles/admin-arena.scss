@@ -435,6 +435,90 @@
   line-height: 1.6;
 }
 
+.admin-totp-qr-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 0.75rem;
+  border-radius: var(--arena-radius-control);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.admin-totp-qr {
+  display: block;
+  width: min(12.5rem, 100%);
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: 0.5rem;
+}
+
+.admin-totp-qr-bg {
+  fill: var(--color-on-danger);
+}
+
+.admin-totp-qr-fg {
+  fill: var(--arena-hero-base);
+}
+
+.admin-details {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--arena-radius-control);
+  background: var(--bg-subtle);
+  padding: 0 0.9rem;
+}
+
+.admin-details summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding-block: 0.45rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  list-style: none;
+}
+
+.admin-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.admin-details summary::after {
+  content: '+';
+  flex-shrink: 0;
+  color: var(--arena-action);
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.admin-details[open] summary::after {
+  content: '−';
+}
+
+.admin-details summary:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
+.admin-details[open] {
+  padding-bottom: 0.85rem;
+}
+
+.admin-details > :not(summary) {
+  margin-top: 0.6rem;
+}
+
+.admin-details p {
+  margin: 0.4rem 0 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.admin-details code,
 .admin-detail-box code,
 .admin-arena-connection code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -767,38 +851,62 @@ ion-input::part(native) {
   font-size: 1rem;
 }
 
+.admin-hero-copy {
+  display: grid;
+  gap: 0.75rem;
+  position: relative;
+  z-index: 1;
+}
+
+.admin-hero-copy h2,
+.admin-hero-copy p {
+  margin: 0;
+}
+
 @container (width <= 48rem) {
   .admin-auth-shell {
     grid-template-columns: minmax(0, 1fr);
-    max-width: 36rem;
+    max-width: 34rem;
     align-content: start;
-    gap: 0.75rem;
-    padding-top: 0.75rem;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem 1.5rem;
   }
 
   .admin-auth-shell .arena-hero {
     min-height: 0;
-    padding: 0.75rem 0 1.25rem;
+    padding: 0.35rem 0 0.65rem;
     border-radius: 0;
     background: var(--bg-transparent);
     color: var(--text-primary);
-    gap: 0.65rem;
+    gap: 0.35rem;
+  }
+
+  .admin-auth-shell .admin-hero-copy {
+    gap: 0.3rem;
+  }
+
+  .admin-auth-shell .hero-break {
+    display: none;
   }
 
   .admin-auth-shell .arena-hero h2 {
-    font-size: clamp(2rem, 7cqi, 2.5rem);
-    max-width: 14ch;
+    font-size: clamp(1.45rem, 6cqi, 1.85rem);
+    max-width: none;
+    line-height: 1.05;
     margin-block: 0;
   }
 
   .admin-auth-shell .arena-hero p {
     color: var(--text-secondary);
-    font-size: 0.875rem;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    max-width: none;
     margin-block: 0;
   }
 
   .admin-auth-shell .arena-hero .hero-mark,
-  .admin-auth-shell .arena-hero .hero-caption {
+  .admin-auth-shell .arena-hero .hero-caption,
+  .admin-auth-shell .arena-hero .arena-pitch {
     display: none;
   }
 }
@@ -852,7 +960,24 @@ ion-input::part(native) {
 @media (width <= 48rem) {
   .admin-auth-shell {
     grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
+    gap: 0.5rem;
+  }
+
+  .admin-auth-shell .arena-hero {
+    min-height: 0;
+    padding: 0.35rem 0 0.65rem;
+    gap: 0.35rem;
+  }
+
+  .admin-auth-shell .hero-break,
+  .admin-auth-shell .arena-hero .arena-pitch {
+    display: none;
+  }
+
+  .admin-auth-shell .arena-hero h2 {
+    font-size: clamp(1.45rem, 6vw, 1.85rem);
+    max-width: none;
+    line-height: 1.05;
   }
 
   .admin-owner-pill {

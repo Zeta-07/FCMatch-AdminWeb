@@ -93,6 +93,8 @@ test('Etapa 1: rutas privadas redirigen a /iniciar-sesion sin sesión y login 2 
   await page.goto('/seguridad');
   await expect(page).toHaveURL(/\/iniciar-sesion$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeVisible();
+  await expect(page.getByText('Supervisa la plataforma de torneos de FC Mobile')).toBeVisible();
+  await expect(page.locator('.hero-caption')).toHaveText('Panel del propietario');
   await page.screenshot({ path: 'test-results/review-login-dark-1440.png' });
 
   await page.getByLabel('Correo administrativo', { exact: true }).fill('owner@fcmatch.test');
@@ -225,7 +227,11 @@ test('Etapa 1 Seguridad: reautenticación modal, rotación voluntaria TOTP, rege
   await dialog.getByLabel('Código TOTP (6 dígitos)', { exact: true }).fill('123456');
   await dialog.getByRole('button', { name: 'Confirmar identidad' }).click();
 
-  // TOTP setup step 1 is shown with manual secret + otpauth URI.
+  // TOTP setup step 1 renders local SVG QR + collapsible manual secret & otpauth URI.
+  await expect(
+    page.getByRole('img', { name: 'Código QR para configurar tu aplicación autenticadora TOTP' }),
+  ).toBeVisible();
+  await page.getByText('Configuración manual (clave Base32 y URI)').click();
   await expect(page.getByText('JBSWY3DPEHPK3PXP', { exact: true })).toBeVisible();
   await expect(page.getByText('Reautenticación vigente')).toBeVisible();
 
@@ -352,6 +358,7 @@ test('Etapa 1 disponibilidad: distingue rollback confirmado 503, corte ambiguo y
   // 1) Confirmed rollback 503 -> unavailable view (NOT revoked!), manual retry recovers session!
   await page.goto('/inicio');
   await expect(page).toHaveURL(/\/servicio-no-disponible$/);
+  await page.getByText('Detalles técnicos del estado').click();
   await expect(page.getByText(/rollback confirmado/i)).toBeVisible();
   refreshMode = 'ok';
   await page.getByRole('button', { name: 'Comprobar disponibilidad' }).click();
@@ -365,6 +372,7 @@ test('Etapa 1 disponibilidad: distingue rollback confirmado 503, corte ambiguo y
   refreshCalls = 0;
   await page.reload();
   await expect(page).toHaveURL(/\/servicio-no-disponible$/);
+  await page.getByText('Detalles técnicos del estado').click();
   await expect(page.getByText(/resultado de renovación ambiguo/i)).toBeVisible();
   expect(refreshCalls).toBe(1);
   // Clicking probe does NOT replay /refresh automatically when outcome was ambiguous.

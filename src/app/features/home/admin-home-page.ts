@@ -18,8 +18,7 @@ import { AdminSession } from '../../core/session/admin-session';
           <p class="admin-arena-scope">Panel del propietario · Etapa 1</p>
           <h1 id="admin-home-title" class="arena-display">Base administrativa protegida</h1>
           <p class="admin-arena-description">
-            Sesión única activa del propietario con autenticación en dos factores y auditoría
-            aislada.
+            Sesión única del propietario con 2FA y auditoría aislada.
           </p>
         </section>
 
@@ -45,7 +44,7 @@ import { AdminSession } from '../../core/session/admin-session';
                   </dd>
                 </div>
                 <div>
-                  <dt>Límite por inactividad</dt>
+                  <dt>Inactividad (30 min)</dt>
                   <dd>{{ formatLocal(current.idleExpiresAt) }}</dd>
                 </div>
                 <div>
@@ -53,28 +52,27 @@ import { AdminSession } from '../../core/session/admin-session';
                   <dd>{{ formatLocal(current.sessionExpiresAt) }}</dd>
                 </div>
                 <div>
-                  <dt>Reautenticación reciente</dt>
+                  <dt>Reautenticación</dt>
                   <dd>
                     {{
                       current.recentAuthExpiresAt
                         ? 'Vigente hasta ' + formatLocal(current.recentAuthExpiresAt)
-                        : 'No vigente (requerida en acciones sensibles)'
+                        : 'Requerida para cambios'
                     }}
                   </dd>
                 </div>
                 <div>
                   <dt>Códigos de recuperación</dt>
-                  <dd>{{ current.remainingRecoveryCodes }} de 10 disponibles</dd>
+                  <dd>{{ current.remainingRecoveryCodes }} de 10</dd>
                 </div>
               </dl>
             }
           </article>
 
           <article class="arena-panel admin-info-card">
-            <h2>Destinos habilitados en Etapa 1</h2>
+            <h2>Accesos de Etapa 1</h2>
             <p class="muted">
-              Los módulos de denuncias, supervisión de usuarios/torneos y lectura de auditoría se
-              habilitarán a partir de la Etapa 2 aprobada.
+              Administra la seguridad de tu cuenta o comprueba la conectividad del servicio.
             </p>
             <div class="admin-quick-links">
               <ion-button routerLink="/seguridad">
@@ -86,6 +84,13 @@ import { AdminSession } from '../../core/session/admin-session';
                 <span>Consultar sistema</span>
               </ion-button>
             </div>
+            <details class="admin-details">
+              <summary>Próximos módulos (Etapa 2)</summary>
+              <p class="muted">
+                Denuncias, supervisión de usuarios y torneos, auditoría, notificaciones y la barra
+                lateral definitiva se habilitarán en la Etapa 2.
+              </p>
+            </details>
           </article>
         </div>
       </section>

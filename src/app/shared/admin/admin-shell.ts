@@ -115,9 +115,7 @@ import { ReauthModal } from './reauth-modal';
               <span>Sistema</span>
             </a>
           </nav>
-          <p class="admin-sidebar-footnote muted">
-            Etapa 1 · Acceso del propietario, MFA y sesión única aislada.
-          </p>
+          <p class="admin-sidebar-footnote muted">Etapa 1 · Acceso y seguridad.</p>
         </aside>
 
         <main class="admin-workspace-main">

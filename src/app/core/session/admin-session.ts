@@ -203,7 +203,7 @@ export class AdminSession {
           // /refresh was never sent: safe rollback_confirmed unavailability.
           this.markUnavailable(
             'rollback_confirmed',
-            'No se pudo contactar con la API administrativa. Tu sesión no ha sido revocada; reintenta en unos instantes.',
+            'No hay conexión con la API. Tu sesión no ha sido revocada.',
           );
           throw new Error('API_UNAVAILABLE', { cause: error });
         }
@@ -231,9 +231,9 @@ export class AdminSession {
           const wasAuth = this.state() === 'authenticated';
           const reason =
             code === 'ADMIN_SESSION_EXPIRED'
-              ? 'Tu sesión administrativa expiró por inactividad o tiempo máximo.'
+              ? 'Sesión expirada por inactividad o límite máximo.'
               : code === 'ADMIN_SESSION_REVOKED'
-                ? 'Tu sesión administrativa fue cerrada o revocada.'
+                ? 'Sesión cerrada o revocada.'
                 : '';
           this.clearToUnauthenticated(false, wasAuth ? reason : '');
           throw error;
@@ -241,7 +241,7 @@ export class AdminSession {
         if (isConfirmedRollback503(error)) {
           this.markUnavailable(
             'rollback_confirmed',
-            'La API o PostgreSQL no están disponibles temporalmente. La renovación se revirtió de forma segura sin invalidar tu sesión.',
+            'Servicio no disponible temporalmente. Tu sesión sigue intacta.',
           );
           throw new Error('API_UNAVAILABLE', { cause: error });
         }
@@ -249,7 +249,7 @@ export class AdminSession {
           // Network drop / 502 / 504 / timeout after sending /refresh: NEVER auto-retry refresh!
           this.markUnavailable(
             'ambiguous',
-            'Se perdió la conexión durante la renovación de sesión y no se pudo confirmar el resultado. No reintentaremos automáticamente para proteger la sesión.',
+            'Se interrumpió la conexión durante la renovación de sesión.',
           );
           throw new Error('API_UNAVAILABLE', { cause: error });
         }
@@ -274,10 +274,7 @@ export class AdminSession {
     } catch (error) {
       if (this.state() === 'unavailable' || isApiUnavailableError(error)) {
         if (this.state() !== 'unavailable') {
-          this.markUnavailable(
-            'rollback_confirmed',
-            'No se pudo comunicar con la API administrativa temporalmente.',
-          );
+          this.markUnavailable('rollback_confirmed', 'API no disponible temporalmente.');
         }
         return 'unavailable';
       }
@@ -296,14 +293,14 @@ export class AdminSession {
       if (health.status !== 'ok' || health.database !== 'connected') {
         this.markUnavailable(
           this.refreshFailure() === 'ambiguous' ? 'ambiguous' : 'rollback_confirmed',
-          'La API respondió, pero PostgreSQL aún no está disponible.',
+          'PostgreSQL aún no está disponible.',
         );
         return 'unavailable';
       }
     } catch {
       this.markUnavailable(
         this.refreshFailure() === 'ambiguous' ? 'ambiguous' : 'rollback_confirmed',
-        'La API sigue sin responder. Comprueba el servicio y vuelve a intentarlo.',
+        'La API sigue sin responder. Inténtalo de nuevo.',
       );
       return 'unavailable';
     }
@@ -330,7 +327,7 @@ export class AdminSession {
 
     // Ambiguous refresh outcome with no valid access token in memory: do NOT auto-replay refresh.
     this.unavailabilityMessage.set(
-      'La API volvió a estar disponible, pero la renovación previa tuvo un corte de red ambiguo. Inicia sesión de nuevo para garantizar la integridad de tu sesión.',
+      'Servicio restablecido. Inicia sesión de nuevo tras el corte ambiguo.',
     );
     return 'unavailable';
   }
@@ -421,7 +418,7 @@ export class AdminSession {
   }
 
   requestReauthentication(
-    reason = 'Confirma tu contraseña y un código TOTP vigente para habilitar esta acción sensible durante 15 minutos.',
+    reason = 'Confirma tu contraseña y código TOTP para continuar.',
   ): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
       this.pendingReauthResolve = resolve;
@@ -492,10 +489,10 @@ export class AdminSession {
     const code = apiErrorCode(error);
     const reason =
       code === 'ADMIN_SESSION_EXPIRED'
-        ? 'Tu sesión administrativa expiró por inactividad o límite máximo.'
+        ? 'Sesión expirada por inactividad o límite máximo.'
         : code === 'ADMIN_SESSION_REVOKED'
-          ? 'Tu sesión administrativa fue cerrada o revocada.'
-          : 'Inicia sesión para continuar en el panel administrativo.';
+          ? 'Sesión cerrada o revocada.'
+          : 'Inicia sesión para continuar.';
     this.clearToUnauthenticated(navigate, reason);
     this.channel?.postMessage('closed');
   }

@@ -103,9 +103,7 @@ export class ReauthModal {
         this.resetForm();
         this.session.finishReauthentication(true);
       } catch (error) {
-        this.error.set(
-          adminErrorMessage(error, 'No se pudo confirmar tu identidad. Revisa tus datos.'),
-        );
+        this.error.set(adminErrorMessage(error, 'Credenciales o código incorrectos.'));
         this.fields.totpCode().reset('');
       } finally {
         this.busy.set(false);
