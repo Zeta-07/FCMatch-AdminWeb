@@ -9,16 +9,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  width: min(100%, 72rem);
+  width: min(100%, 86rem);
   margin-inline: auto;
-  padding: 0.5rem clamp(1rem, 3vw, 2.5rem);
+  padding: 0.5rem clamp(1rem, 3vw, 2rem);
 }
 
 .admin-arena-identity {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  column-gap: 1.25rem;
+  column-gap: 1rem;
+  min-width: 0;
 }
 
 .admin-arena-identity .arena-brand fc-brand-logo {
@@ -32,21 +33,492 @@
 .admin-arena-context {
   color: var(--text-secondary);
   border-inline-start: 1px solid var(--border-subtle);
-  padding-inline-start: 1.25rem;
+  padding-inline-start: 1rem;
   font-size: 0.875rem;
 }
 
 .admin-arena-header ion-buttons {
   flex-shrink: 0;
   margin: 0;
+  gap: 0.5rem;
 }
 
 .admin-arena-header ion-button {
   min-width: 2.75rem;
   min-height: 2.75rem;
+  height: auto;
   --border-radius: var(--arena-radius-control);
 }
 
+.admin-arena-header ion-button::part(native) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.admin-owner-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.admin-menu-trigger {
+  display: none;
+}
+
+/* Auth layout (Login & MFA) — mirrors Arena Elite auth geometry */
+.admin-auth-shell {
+  width: min(100%, 86rem);
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2.5rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+}
+
+.admin-auth-card {
+  width: 100%;
+  max-width: 30rem;
+  justify-self: center;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+}
+
+.admin-form-heading {
+  margin-bottom: 1.5rem;
+}
+
+.admin-form-heading h1 {
+  margin: 0.35rem 0 0.5rem;
+  font-size: clamp(1.625rem, 3vw, 2rem);
+  font-weight: 850;
+  letter-spacing: -0.03em;
+}
+
+.admin-form-heading p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.admin-eyebrow {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--arena-action);
+  letter-spacing: 0.02em;
+}
+
+.admin-auth-card form,
+.admin-security-card form,
+.admin-modal-body form {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.admin-auth-card form ion-button[type='submit'],
+.admin-security-card form ion-button[type='submit'],
+.admin-modal-body form ion-button[type='submit'] {
+  min-height: 3.5rem;
+  margin: 0;
+  --border-radius: var(--arena-radius-control);
+  --background: var(--button-background);
+  --color: var(--color-on-primary);
+  font-weight: 750;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.admin-auth-note {
+  margin: 1.25rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.admin-mfa-alternatives {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.admin-back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--arena-action);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.admin-back-link:hover {
+  text-decoration: underline;
+}
+
+/* Authenticated Workspace Shell */
+.admin-workspace {
+  display: grid;
+  grid-template-columns: 15.5rem minmax(0, 1fr);
+  gap: 1.5rem;
+  width: min(100%, 86rem);
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  align-items: start;
+}
+
+.admin-sidebar {
+  position: sticky;
+  top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--arena-radius-panel);
+  background: var(--bg-surface);
+  box-shadow: var(--arena-shadow);
+  display: grid;
+  gap: 1rem;
+}
+
+.admin-nav-list {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.admin-nav-list a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--arena-radius-control);
+  color: var(--text-primary);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.admin-nav-list a:hover {
+  background: var(--bg-subtle);
+}
+
+.admin-nav-list a.active {
+  background: color-mix(in srgb, var(--arena-action) 14%, var(--bg-subtle));
+  color: var(--nav-active);
+  font-weight: 750;
+}
+
+.admin-nav-list a:focus-visible,
+.admin-back-link:focus-visible,
+.arena-brand:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}
+
+.admin-sidebar-footnote {
+  margin: 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.admin-workspace-main {
+  min-width: 0;
+}
+
+.admin-page-stack {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.admin-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.admin-page-header h1 {
+  margin: 0.25rem 0 0.4rem;
+  font-size: clamp(1.75rem, 3.5vw, 2.25rem);
+  font-weight: 850;
+}
+
+.admin-page-header p {
+  margin: 0;
+  max-width: 60ch;
+  line-height: 1.6;
+}
+
+.admin-reauth-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.admin-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  border: 1px solid var(--border-subtle);
+}
+
+.admin-status-badge.tone-success {
+  color: var(--status-success);
+  border-color: color-mix(in srgb, var(--status-success) 45%, var(--bg-transparent));
+  background: color-mix(in srgb, var(--status-success) 14%, var(--bg-surface));
+}
+
+.admin-status-badge.tone-warning {
+  color: var(--status-warning);
+  border-color: color-mix(in srgb, var(--status-warning) 45%, var(--bg-transparent));
+  background: color-mix(in srgb, var(--status-warning) 14%, var(--bg-surface));
+}
+
+/* Home & Security grids */
+.admin-summary-grid,
+.admin-security-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.admin-info-card,
+.admin-security-card,
+.admin-unavailable-card {
+  padding: clamp(1.25rem, 3vw, 1.75rem);
+  display: grid;
+  gap: 1.1rem;
+}
+
+.admin-card-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+
+.admin-card-header ion-icon {
+  flex-shrink: 0;
+  padding: 0.6rem;
+  border-radius: var(--arena-radius-control);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--arena-action);
+  font-size: 1.35rem;
+}
+
+.admin-card-header h2,
+.admin-info-card h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+
+.admin-card-header p,
+.admin-info-card p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.admin-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 1.25rem;
+  margin: 0;
+}
+
+.admin-facts dt {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.2rem;
+}
+
+.admin-facts dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.admin-quick-links,
+.admin-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.admin-totp-setup-box,
+.admin-codes-panel,
+.admin-detail-box {
+  padding: 1rem;
+  border-radius: var(--arena-radius-control);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.admin-detail-box p,
+.admin-setup-step,
+.admin-codes-warning {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.admin-secret-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.admin-secret-list dt {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.2rem;
+}
+
+.admin-secret-list dd {
+  margin: 0;
+}
+
+.admin-mono-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.admin-codes-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.admin-codes-grid li {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.6rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  text-align: center;
+  font-weight: 700;
+}
+
+.feedback {
+  margin: 0;
+  border-inline-start: 3px solid var(--border-color);
+  padding: 0.85rem 1rem;
+  overflow-wrap: anywhere;
+  border-radius: 0 var(--arena-radius-control) var(--arena-radius-control) 0;
+  background: var(--bg-subtle);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.feedback.error {
+  border-color: var(--status-danger);
+}
+
+.danger-action {
+  --color: var(--action-danger);
+  --border-color: var(--action-danger);
+}
+
+/* Reauth Modal */
+ion-modal.admin-reauth-modal {
+  --width: min(32rem, calc(100vw - 1.5rem));
+  --height: auto;
+  --max-height: min(90dvh, 42rem);
+  --border-radius: var(--arena-radius-panel);
+  --background: var(--bg-elevated);
+  --backdrop-opacity: 0.68;
+  --box-shadow: var(--arena-shadow);
+}
+
+ion-modal.admin-reauth-modal::part(content) {
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.admin-modal-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: min(90dvh, 42rem);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.admin-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.15rem 1.25rem 0.9rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.admin-modal-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.admin-modal-heading h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.admin-modal-heading p {
+  margin: 0.3rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.admin-modal-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--arena-action) 16%, var(--bg-transparent));
+  color: var(--arena-action);
+  font-size: 1.25rem;
+}
+
+.admin-modal-body {
+  padding: 1.1rem 1.25rem 1.25rem;
+  overflow-y: auto;
+}
+
+.admin-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+/* Existing Arena intro & connection styles preserved */
 .admin-arena-shell {
   display: grid;
   gap: 1.5rem;
@@ -55,7 +527,7 @@
 }
 
 .admin-arena-intro {
-  padding: clamp(1.5rem, 4vw, 3rem);
+  padding: clamp(1.5rem, 4vw, 2.5rem);
   border: 1px solid var(--border-subtle);
   border-radius: var(--arena-radius-panel);
   background-color: var(--arena-hero-base);
@@ -68,7 +540,7 @@
   margin: 0;
   color: var(--arena-hero-muted);
   line-height: 1.6;
-  max-width: 55ch;
+  max-width: 58ch;
 }
 
 .admin-arena-scope {
@@ -76,9 +548,9 @@
 }
 
 .admin-arena-intro h1 {
-  margin-block: 1.25rem;
-  max-width: 19ch;
-  font-size: clamp(2.25rem, 5vw, 3.75rem);
+  margin-block: 0.75rem;
+  max-width: 22ch;
+  font-size: clamp(2rem, 4.5vw, 3.25rem);
   color: var(--arena-hero-ink);
 }
 
@@ -131,46 +603,146 @@
   line-height: 1.6;
 }
 
-.admin-arena-connection ion-button {
-  min-height: 3.5rem;
-  max-width: 100%;
-  margin: 0;
+ion-button {
+  min-height: 2.75rem;
   --border-radius: var(--arena-radius-control);
-  font-weight: 700;
-  letter-spacing: 0;
   text-transform: none;
+  font-weight: 650;
+  letter-spacing: normal;
   white-space: normal;
 }
 
-.admin-arena-shell ion-button::part(native):focus-visible,
-.admin-arena-header ion-button::part(native):focus-visible {
-  outline: 2px solid var(--focus-color);
-  outline-offset: -4px;
+ion-button:not([fill]),
+ion-button[fill='solid'] {
+  --background: var(--button-background);
+  --color: var(--color-on-primary);
 }
 
-.admin-arena-note {
-  max-width: 75ch;
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.7;
+ion-button::part(native):focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}
+
+ion-button[fill='outline'] {
+  --background: var(--bg-surface);
+  --background-hover: var(--bg-subtle);
+  --background-focused: var(--bg-subtle);
+  --background-activated: var(--bg-subtle);
+  --color: var(--text-primary);
+  --border-color: var(--ion-border-color);
+  --border-width: 1px;
+  --border-style: solid;
+}
+
+ion-button[fill='clear'] {
+  --background: var(--bg-transparent);
+  --background-hover: var(--bg-subtle);
+  --background-focused: var(--bg-subtle);
+  --background-activated: var(--bg-subtle);
+  --color: var(--text-primary);
+}
+
+.admin-arena-header ion-button[fill='outline'] {
+  --background: var(--bg-surface);
+  --color: var(--text-primary);
+  --border-color: var(--border-color);
+  --border-width: 1px;
+  --border-style: solid;
+  --padding-start: 0.9rem;
+  --padding-end: 0.9rem;
+}
+
+.admin-arena-header ion-button[fill='clear'] {
+  --background: var(--bg-transparent);
+  --color: var(--text-primary);
+}
+
+ion-input {
+  --border-radius: var(--arena-radius-control);
+  --padding-top: 0.9rem;
+  --padding-bottom: 0.9rem;
+  --color: var(--text-primary);
+  --border-color: var(--ion-border-color);
+  --highlight-color-focused: var(--focus-color);
+  --highlight-color-invalid: var(--status-danger);
+  --highlight-color-valid: var(--border-color);
+  min-height: 3rem;
+}
+
+@media (width <= 64rem) {
+  .admin-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-menu-trigger {
+    display: inline-flex;
+  }
+
+  .admin-sidebar {
+    position: static;
+    display: none;
+  }
+
+  .admin-workspace.menu-open .admin-sidebar {
+    display: grid;
+  }
+
+  .admin-summary-grid,
+  .admin-security-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (width <= 48rem) {
+  .admin-auth-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .admin-owner-pill {
+    display: none;
+  }
 }
 
 @media (width <= 36rem) {
+  .admin-arena-toolbar {
+    gap: 0.5rem;
+    padding: 0.4rem 0.75rem;
+  }
+
   .admin-arena-identity {
-    display: block;
+    flex-wrap: nowrap;
+    column-gap: 0.5rem;
+  }
+
+  .admin-arena-identity .arena-brand {
+    gap: 0.5rem;
+    font-size: 1.05rem;
+  }
+
+  .admin-arena-identity .arena-brand fc-brand-logo {
+    width: 3rem;
   }
 
   .admin-arena-context {
-    display: block;
-    border: 0;
-    padding: 0 0 0.25rem 5.25rem;
+    display: none;
+  }
+
+  .admin-logout-btn span {
+    display: none;
+  }
+
+  .admin-facts,
+  .admin-codes-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-arena-connection-heading {
     flex-direction: column;
   }
 
-  .admin-arena-connection .connection-state ion-button {
+  .admin-arena-connection .connection-state ion-button,
+  .admin-action-row ion-button {
     width: 100%;
   }
 }
