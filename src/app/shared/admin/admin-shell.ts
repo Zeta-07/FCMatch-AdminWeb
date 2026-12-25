@@ -1,0 +1,203 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
+import { IonButton } from '@ionic/angular/ion-button';
+import { IonButtons } from '@ionic/angular/ion-buttons';
+import { IonContent } from '@ionic/angular/ion-content';
+import { IonHeader } from '@ionic/angular/ion-header';
+import { IonIcon } from '@ionic/angular/ion-icon';
+import { IonToolbar } from '@ionic/angular/ion-toolbar';
+import {
+  closeOutline,
+  gridOutline,
+  logOutOutline,
+  menuOutline,
+  pulseOutline,
+  shieldCheckmarkOutline,
+} from 'ionicons/icons';
+import { BrandLogo } from '../design/brand-logo';
+import { ThemeToggle } from '../design/theme-toggle';
+import { AdminSession } from '../../core/session/admin-session';
+import { adminErrorMessage } from '../../core/api/admin-auth-api';
+import { ReauthModal } from './reauth-modal';
+
+@Component({
+  selector: 'fc-admin-shell',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    IonHeader,
+    IonToolbar,
+    IonButtons,
+    IonButton,
+    IonIcon,
+    IonContent,
+    RouterLink,
+    BrandLogo,
+    ThemeToggle,
+    ReauthModal,
+  ],
+  template: `
+    <ion-header class="admin-arena-header">
+      <ion-toolbar>
+        <div class="admin-arena-toolbar admin-shell-toolbar">
+          <div class="admin-arena-identity">
+            <ion-button
+              class="admin-menu-trigger"
+              fill="clear"
+              type="button"
+              [attr.aria-expanded]="menuOpen()"
+              aria-controls="admin-primary-nav"
+              [attr.aria-label]="
+                menuOpen() ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'
+              "
+              (click)="toggleMenu()"
+            >
+              <ion-icon
+                slot="icon-only"
+                [icon]="menuOpen() ? closeIcon : menuIcon"
+                aria-hidden="true"
+              />
+            </ion-button>
+            <a class="arena-brand" routerLink="/inicio" aria-label="Inicio de AdminWeb">
+              <fc-brand-logo /><span>FCMatch</span>
+            </a>
+            <span class="admin-arena-context">AdminWeb</span>
+          </div>
+          <ion-buttons class="admin-header-controls">
+            @if (session.session()?.admin?.displayName; as ownerName) {
+              <span class="admin-owner-pill">{{ ownerName }}</span>
+            }
+            <fc-theme-toggle />
+            <ion-button
+              class="admin-logout-btn"
+              fill="outline"
+              type="button"
+              [disabled]="signingOut()"
+              (click)="signOut()"
+            >
+              <ion-icon slot="start" [icon]="logoutIcon" aria-hidden="true" />
+              <span>Cerrar sesión</span>
+            </ion-button>
+          </ion-buttons>
+        </div>
+      </ion-toolbar>
+    </ion-header>
+
+    <ion-content class="admin-arena-content">
+      <div class="admin-workspace" [class.menu-open]="menuOpen()">
+        <aside id="admin-primary-nav" class="admin-sidebar" aria-label="Navegación administrativa">
+          <nav class="admin-nav-list" aria-label="Secciones de AdminWeb">
+            <a
+              routerLink="/inicio"
+              [class.active]="activeSection() === 'inicio'"
+              [attr.aria-current]="activeSection() === 'inicio' ? 'page' : null"
+              (click)="closeMenu()"
+            >
+              <ion-icon [icon]="homeIcon" aria-hidden="true" />
+              <span>Inicio</span>
+            </a>
+            <a
+              routerLink="/seguridad"
+              [class.active]="activeSection() === 'seguridad'"
+              [attr.aria-current]="activeSection() === 'seguridad' ? 'page' : null"
+              (click)="closeMenu()"
+            >
+              <ion-icon [icon]="securityIcon" aria-hidden="true" />
+              <span>Seguridad</span>
+            </a>
+            <a
+              routerLink="/sistema"
+              [class.active]="activeSection() === 'sistema'"
+              [attr.aria-current]="activeSection() === 'sistema' ? 'page' : null"
+              (click)="closeMenu()"
+            >
+              <ion-icon [icon]="systemIcon" aria-hidden="true" />
+              <span>Sistema</span>
+            </a>
+          </nav>
+          <p class="admin-sidebar-footnote muted">Etapa 1 · Acceso y seguridad.</p>
+        </aside>
+
+        <main class="admin-workspace-main">
+          @if (logoutError()) {
+            <p class="feedback error" role="alert">{{ logoutError() }}</p>
+          }
+          <ng-content />
+        </main>
+      </div>
+    </ion-content>
+    @defer (when session.reauthDialog().open) {
+      <fc-reauth-modal />
+    }
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+      min-width: 0;
+    }
+    ion-content {
+      flex: 1;
+    }
+  `,
+})
+export class AdminShell {
+  protected readonly session = inject(AdminSession);
+  private readonly router = inject(Router);
+
+  protected readonly homeIcon = gridOutline;
+  protected readonly securityIcon = shieldCheckmarkOutline;
+  protected readonly systemIcon = pulseOutline;
+  protected readonly logoutIcon = logOutOutline;
+  protected readonly menuIcon = menuOutline;
+  protected readonly closeIcon = closeOutline;
+
+  readonly menuOpen = signal(false);
+  readonly signingOut = signal(false);
+  readonly logoutError = signal('');
+
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+      startWith(this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  readonly activeSection = computed<'inicio' | 'seguridad' | 'sistema'>(() => {
+    const path = (this.currentUrl().split(/[?#]/)[0] ?? '').toLowerCase();
+    if (path.startsWith('/seguridad')) return 'seguridad';
+    if (path.startsWith('/sistema')) return 'sistema';
+    return 'inicio';
+  });
+
+  toggleMenu() {
+    this.menuOpen.update((open) => !open);
+  }
+
+  closeMenu() {
+    this.menuOpen.set(false);
+  }
+
+  async signOut() {
+    if (this.signingOut()) return;
+    this.signingOut.set(true);
+    this.logoutError.set('');
+    try {
+      await this.session.logout(false);
+    } catch (error) {
+      this.logoutError.set(
+        adminErrorMessage(
+          error,
+          'No se pudo confirmar el cierre de sesión en el servidor. Inténtalo de nuevo.',
+        ),
+      );
+    } finally {
+      this.signingOut.set(false);
+    }
+  }
+}
