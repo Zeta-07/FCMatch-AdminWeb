@@ -31,7 +31,7 @@ import type { AdminTotpSetupResponse } from '../../core/api/types.gen';
         <header class="admin-page-header">
           <div>
             <p class="admin-eyebrow">Protección de la cuenta del propietario</p>
-            <h1 id="admin-security-title">Seguridad</h1>
+            <h1 id="admin-security-title" class="arena-display">Seguridad</h1>
             <p class="muted">
               Gestiona tu contraseña, la rotación voluntaria del autenticador TOTP, los códigos de
               recuperación y la sesión administrativa activa.
@@ -153,7 +153,7 @@ import type { AdminTotpSetupResponse } from '../../core/api/types.gen';
                     <ion-button
                       type="button"
                       fill="outline"
-                      (click)="copyText(setup.manualSecret, 'Clave manual copiada.')"
+                      (click)="copyTotpText(setup.manualSecret, 'Clave manual copiada.')"
                     >
                       <ion-icon slot="start" [icon]="copyIcon" aria-hidden="true" />
                       <span>Copiar clave manual</span>
@@ -161,7 +161,7 @@ import type { AdminTotpSetupResponse } from '../../core/api/types.gen';
                     <ion-button
                       type="button"
                       fill="outline"
-                      (click)="copyText(setup.otpauthUri, 'URI otpauth copiada.')"
+                      (click)="copyTotpText(setup.otpauthUri, 'URI otpauth copiada.')"
                     >
                       <ion-icon slot="start" [icon]="copyIcon" aria-hidden="true" />
                       <span>Copiar URI otpauth</span>
@@ -238,19 +238,7 @@ import type { AdminTotpSetupResponse } from '../../core/api/types.gen';
                   }
                 </ol>
                 <div class="admin-action-row">
-                  <ion-button
-                    type="button"
-                    fill="outline"
-                    (click)="
-                      copyText(
-                        revealedCodes().join(
-                          '
-'
-                        ),
-                        '10 códigos copiados al portapapeles.'
-                      )
-                    "
-                  >
+                  <ion-button type="button" fill="outline" (click)="copyAllCodes()">
                     <ion-icon slot="start" [icon]="copyIcon" aria-hidden="true" />
                     <span>Copiar los 10 códigos</span>
                   </ion-button>
@@ -573,9 +561,24 @@ export class AdminSecurityPage extends AccessiblePage {
     this.revealedCodes.set([]);
   }
 
+  async copyTotpText(text: string, confirmation: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      this.totpError.set('');
+      this.totpMessage.set(confirmation);
+    } catch {
+      this.totpError.set('No se pudo copiar al portapapeles; selecciona y copia manualmente.');
+    }
+  }
+
+  async copyAllCodes() {
+    await this.copyText(this.revealedCodes().join('\n'), '10 códigos copiados al portapapeles.');
+  }
+
   async copyText(text: string, confirmation: string) {
     try {
       await navigator.clipboard.writeText(text);
+      this.recoveryError.set('');
       this.recoveryMessage.set(confirmation);
     } catch {
       this.recoveryError.set('No se pudo copiar al portapapeles; selecciona y copia manualmente.');

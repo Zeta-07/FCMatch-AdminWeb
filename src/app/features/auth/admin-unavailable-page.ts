@@ -48,7 +48,7 @@ import { AdminSession } from '../../core/session/admin-session';
               <ion-icon [icon]="offlineIcon" aria-hidden="true" />
               <span>Indisponibilidad temporal de la API</span>
             </span>
-            <h1 id="unavailable-title">No se pudo confirmar la conexión</h1>
+            <h1 id="unavailable-title" class="arena-display">No se pudo confirmar la conexión</h1>
             <p class="muted">
               {{
                 session.unavailabilityMessage() ||
@@ -88,6 +88,19 @@ import { AdminSession } from '../../core/session/admin-session';
         </section>
       </main>
     </ion-content>
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+      min-width: 0;
+      container-type: inline-size;
+    }
+    ion-content {
+      flex: 1;
+    }
   `,
 })
 export class AdminUnavailablePage extends AccessiblePage {

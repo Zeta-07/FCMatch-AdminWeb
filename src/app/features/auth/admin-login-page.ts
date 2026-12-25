@@ -83,6 +83,19 @@ import { adminErrorMessage } from '../../core/api/admin-auth-api';
       </main>
     </ion-content>
   `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+      min-width: 0;
+      container-type: inline-size;
+    }
+    ion-content {
+      flex: 1;
+    }
+  `,
 })
 export class AdminLoginPage extends AccessiblePage {
   private readonly session = inject(AdminSession);

@@ -212,6 +212,12 @@ test('Etapa 1 Seguridad: reautenticación modal, rotación voluntaria TOTP, rege
     const wrapper = modal?.shadowRoot?.querySelector('.modal-wrapper') as HTMLElement | null;
     return wrapper !== null && Number(getComputedStyle(wrapper).opacity) === 1;
   });
+  // Verify 44x44 accessible target on modal close button (VA-03).
+  const closeBox = await page
+    .getByRole('button', { name: 'Cerrar diálogo de reautenticación' })
+    .boundingBox();
+  expect(closeBox?.width ?? 0).toBeGreaterThanOrEqual(43.5);
+  expect(closeBox?.height ?? 0).toBeGreaterThanOrEqual(43.5);
   await page.screenshot({ path: 'test-results/review-reauth-modal-dark.png' });
 
   const dialog = page.getByRole('dialog');
@@ -242,6 +248,23 @@ test('Etapa 1 Seguridad: reautenticación modal, rotación voluntaria TOTP, rege
       (el as unknown as { scrollToTop: (d: number) => Promise<void> }).scrollToTop(0),
     );
   await page.screenshot({ path: 'test-results/review-seguridad-light-1440.png' });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page
+    .locator('ion-content')
+    .evaluate((el) =>
+      (el as unknown as { scrollToTop: (d: number) => Promise<void> }).scrollToTop(0),
+    );
+  const mobileLayoutOk = await page.evaluate(() => {
+    const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+    const brand = document.querySelector('.admin-arena-identity .arena-brand');
+    const controls = document.querySelector('.admin-arena-header ion-buttons');
+    if (!brand || !controls) return false;
+    const br = brand.getBoundingClientRect();
+    const cr = controls.getBoundingClientRect();
+    return noOverflow && br.height >= 43.5 && br.right <= cr.left + 1;
+  });
+  expect(mobileLayoutOk).toBe(true);
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .locator('ion-content')

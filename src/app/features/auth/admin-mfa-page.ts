@@ -102,7 +102,13 @@ import { adminErrorMessage } from '../../core/api/admin-auth-api';
           }
 
           <div class="admin-mfa-alternatives">
-            <ion-button type="button" fill="clear" [disabled]="busy()" (click)="toggleMode()">
+            <ion-button
+              type="button"
+              fill="clear"
+              class="admin-mfa-toggle-btn"
+              [disabled]="busy()"
+              (click)="toggleMode()"
+            >
               {{ mode() === 'totp' ? 'Usar código de recuperación' : 'Volver a verificación TOTP' }}
             </ion-button>
             <a class="admin-back-link" routerLink="/iniciar-sesion" (click)="cancelChallenge()">
@@ -112,6 +118,19 @@ import { adminErrorMessage } from '../../core/api/admin-auth-api';
         </section>
       </main>
     </ion-content>
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+      min-width: 0;
+      container-type: inline-size;
+    }
+    ion-content {
+      flex: 1;
+    }
   `,
 })
 export class AdminMfaPage extends AccessiblePage {
