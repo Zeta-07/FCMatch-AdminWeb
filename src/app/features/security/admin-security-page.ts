@@ -507,11 +507,25 @@ export class AdminSecurityPage extends AccessiblePage {
     });
   }
 
-  cancelTotpRotation() {
-    this.totpSetup.set(undefined);
-    this.totpModel.set({ code: '' });
+  async cancelTotpRotation() {
+    if (this.totpBusy()) return;
+    this.totpBusy.set(true);
     this.totpError.set('');
-    this.totpMessage.set('Rotación cancelada. Tu autenticador actual sigue activo.');
+    this.totpMessage.set('');
+    try {
+      await this.api.cancelTotpSetup();
+      this.totpSetup.set(undefined);
+      this.totpModel.set({ code: '' });
+      this.totpMessage.set(
+        'Rotación cancelada en el servidor. Tu autenticador actual sigue activo.',
+      );
+    } catch (error) {
+      this.totpError.set(
+        adminErrorMessage(error, 'No se pudo cancelar la rotación pendiente en el servidor.'),
+      );
+    } finally {
+      this.totpBusy.set(false);
+    }
   }
 
   async regenerateCodes() {
@@ -586,7 +600,12 @@ export class AdminSecurityPage extends AccessiblePage {
     try {
       await this.session.logout(true);
     } catch (error) {
-      this.logoutError.set(adminErrorMessage(error, 'No se pudo cerrar la sesión.'));
+      this.logoutError.set(
+        adminErrorMessage(
+          error,
+          'No se pudo confirmar el cierre en el servidor. Tu sesión puede seguir activa; reintenta.',
+        ),
+      );
     } finally {
       this.logoutBusy.set(false);
     }

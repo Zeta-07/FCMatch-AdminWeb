@@ -63,6 +63,9 @@ export function adminErrorMessage(
   error: unknown,
   fallback = 'No se pudo completar la operación.',
 ): string {
+  if (error instanceof Error && error.message === 'LOCK_UNAVAILABLE') {
+    return 'Tu navegador no admite coordinación segura de sesión entre pestañas.';
+  }
   if (isApiUnavailableError(error)) {
     return 'API no disponible temporalmente. Tu sesión sigue intacta.';
   }
@@ -120,6 +123,16 @@ export class AdminAuthApi {
       this.http.post<AdminTotpRotatedResponse>(
         `${this.base}/admin/auth/totp/setup/confirm`,
         { code },
+        this.protectedOptions(),
+      ),
+    );
+  }
+
+  cancelTotpSetup(): Promise<void> {
+    return firstValueFrom(
+      this.http.post<void>(
+        `${this.base}/admin/auth/totp/setup/cancel`,
+        {},
         this.protectedOptions(),
       ),
     );

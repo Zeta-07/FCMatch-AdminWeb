@@ -47,6 +47,12 @@ export function apiErrorCode(error: unknown): string {
   return (error.error as { error?: { code?: string } } | null)?.error?.code ?? '';
 }
 
+export function isConfirmedSessionTermination401(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 401) return false;
+  const code = apiErrorCode(error);
+  return code === 'ADMIN_SESSION_REVOKED' || code === 'ADMIN_SESSION_EXPIRED';
+}
+
 @Injectable({ providedIn: 'root' })
 export class AdminSession {
   private readonly http = new HttpClient(inject(HttpBackend));
@@ -65,6 +71,7 @@ export class AdminSession {
       ? undefined
       : new BroadcastChannel('fcmatch-admin-session');
   private pendingReauthResolve: ((ok: boolean) => void) | undefined;
+  private pendingReauthPromise: Promise<boolean> | undefined;
 
   readonly state = signal<AdminSessionState>('unknown');
   readonly refreshFailure = signal<RefreshFailureKind>('none');
@@ -112,10 +119,23 @@ export class AdminSession {
     this.csrf = undefined;
   }
 
+  private hasWebLocks(): boolean {
+    return typeof navigator !== 'undefined' && Boolean(navigator.locks);
+  }
+
   private lock<T>(work: () => Promise<T>): Promise<T> {
-    return typeof navigator !== 'undefined' && navigator.locks
-      ? navigator.locks.request('fcmatch-admin-session', work)
-      : work();
+    return this.hasWebLocks() ? navigator.locks.request('fcmatch-admin-session', work) : work();
+  }
+
+  private terminationReason(error: HttpErrorResponse): string {
+    const code = apiErrorCode(error);
+    if (code === 'ADMIN_SESSION_EXPIRED') {
+      return 'Sesión expirada por inactividad o límite máximo.';
+    }
+    if (code === 'ADMIN_SESSION_REVOKED') {
+      return 'Sesión cerrada o revocada.';
+    }
+    return 'Inicia sesión para continuar.';
   }
 
   private hasValidAccessInMemory(): boolean {
@@ -188,6 +208,14 @@ export class AdminSession {
     if (this.refreshFailure() === 'ambiguous') {
       throw new Error('API_UNAVAILABLE');
     }
+    if (!this.hasWebLocks()) {
+      // Fail-closed: never send uncoordinated /refresh without Web Locks (prevents multi-tab replay).
+      this.clearToUnauthenticated(
+        false,
+        'Tu navegador no admite coordinación segura de sesión entre pestañas.',
+      );
+      throw new Error('LOCK_UNAVAILABLE');
+    }
     if (this.refreshFlight) return this.refreshFlight;
 
     const version = this.version;
@@ -227,15 +255,13 @@ export class AdminSession {
       } catch (error) {
         if (version !== this.version) throw error;
         if (error instanceof HttpErrorResponse && error.status === 401) {
-          const code = apiErrorCode(error);
           const wasAuth = this.state() === 'authenticated';
-          const reason =
-            code === 'ADMIN_SESSION_EXPIRED'
-              ? 'Sesión expirada por inactividad o límite máximo.'
-              : code === 'ADMIN_SESSION_REVOKED'
-                ? 'Sesión cerrada o revocada.'
-                : '';
+          const confirmedTermination = isConfirmedSessionTermination401(error);
+          const reason = confirmedTermination ? this.terminationReason(error) : '';
           this.clearToUnauthenticated(false, wasAuth ? reason : '');
+          if (wasAuth && confirmedTermination) {
+            this.channel?.postMessage('closed');
+          }
           throw error;
         }
         if (isConfirmedRollback503(error)) {
@@ -311,11 +337,17 @@ export class AdminSession {
         await this.loadSessionView();
         return 'authenticated';
       } catch (error) {
-        if (error instanceof HttpErrorResponse && error.status === 401) {
-          this.handleExplicit401(error, false);
+        if (isConfirmedSessionTermination401(error)) {
+          this.handleConfirmedTermination401(error as HttpErrorResponse, false);
           return 'unauthenticated';
         }
-        return 'unavailable';
+        if (error instanceof HttpErrorResponse && error.status === 401) {
+          // Access JWT expired while API was down; drop stale token and evaluate refresh policy safely.
+          this.accessToken = '';
+          this.accessExpiresAtMs = 0;
+        } else {
+          return 'unavailable';
+        }
       }
     }
 
@@ -381,60 +413,99 @@ export class AdminSession {
   }
 
   async reauthenticate(password: string, totpCode: string): Promise<AdminReauthResponse> {
+    const version = this.version;
+    // Obtain/refresh access token OUTSIDE navigator.locks to avoid non-reentrant Web Locks deadlock (SEC-02).
+    const token = await this.token();
+    if (version !== this.version) throw new Error('SESSION_CHANGED');
     return this.lock(async () => {
-      const token = await this.token();
+      if (version !== this.version) throw new Error('SESSION_CHANGED');
       const csrfProof = await this.proof();
-      const result = await firstValueFrom(
-        this.http.post<AdminReauthResponse>(
-          `${this.base}/admin/auth/reauthenticate`,
-          { password, totpCode },
-          {
-            withCredentials: true,
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'X-CSRF-Token': csrfProof,
+      try {
+        const result = await firstValueFrom(
+          this.http.post<AdminReauthResponse>(
+            `${this.base}/admin/auth/reauthenticate`,
+            { password, totpCode },
+            {
+              withCredentials: true,
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'X-CSRF-Token': csrfProof,
+              },
+              timeout: 15_000,
             },
-            timeout: 15_000,
-          },
-        ),
-      );
-      this.accessToken = result.accessToken;
-      this.accessExpiresAtMs = Math.min(
-        Date.now() + result.expiresIn * 1000,
-        Date.parse(result.sessionExpiresAt),
-        Date.parse(result.idleExpiresAt),
-      );
-      const current = this.session();
-      if (current) {
-        this.session.set({
-          ...current,
-          sessionExpiresAt: result.sessionExpiresAt,
-          idleExpiresAt: result.idleExpiresAt,
-          recentAuthExpiresAt: result.recentAuthExpiresAt,
-        });
+          ),
+        );
+        this.accessToken = result.accessToken;
+        this.accessExpiresAtMs = Math.min(
+          Date.now() + result.expiresIn * 1000,
+          Date.parse(result.sessionExpiresAt),
+          Date.parse(result.idleExpiresAt),
+        );
+        const current = this.session();
+        if (current) {
+          this.session.set({
+            ...current,
+            sessionExpiresAt: result.sessionExpiresAt,
+            idleExpiresAt: result.idleExpiresAt,
+            recentAuthExpiresAt: result.recentAuthExpiresAt,
+          });
+        }
+        return result;
+      } catch (error) {
+        if (isConfirmedSessionTermination401(error)) {
+          this.handleConfirmedTermination401(error as HttpErrorResponse, true);
+        } else if (
+          error instanceof HttpErrorResponse &&
+          error.status === 403 &&
+          apiErrorCode(error) === 'CSRF_INVALID'
+        ) {
+          this.csrf = undefined;
+        }
+        throw error;
       }
-      return result;
     });
   }
 
   requestReauthentication(
     reason = 'Confirma tu contraseña y código TOTP para continuar.',
   ): Promise<boolean> {
-    return new Promise<boolean>((resolve) => {
+    if (this.pendingReauthPromise) {
+      this.reauthDialog.set({ open: true, reason });
+      return this.pendingReauthPromise;
+    }
+    this.pendingReauthPromise = new Promise<boolean>((resolve) => {
       this.pendingReauthResolve = resolve;
       this.reauthDialog.set({ open: true, reason });
     });
+    return this.pendingReauthPromise;
   }
 
   finishReauthentication(confirmed: boolean) {
     this.reauthDialog.set({ open: false, reason: '' });
     const resolve = this.pendingReauthResolve;
     this.pendingReauthResolve = undefined;
+    this.pendingReauthPromise = undefined;
     resolve?.(confirmed);
   }
 
   async logout(all = false): Promise<void> {
-    const token = all && this.hasValidAccessInMemory() ? this.accessToken : '';
+    // Obtain/refresh access token OUTSIDE navigator.locks so logout-all always carries a valid
+    // Bearer credential even after the 10-minute access token expires (SEC-01 & SEC-02).
+    let token = '';
+    if (all) {
+      try {
+        token = await this.token();
+      } catch (error) {
+        if (isConfirmedSessionTermination401(error)) {
+          this.notifyClosed(this.terminationReason(error as HttpErrorResponse));
+          return;
+        }
+        throw error;
+      }
+    }
+
+    let confirmed = false;
+    let closedMessage = 'Sesión administrativa cerrada.';
     try {
       await this.lock(async () => {
         const csrfProof = await this.proof(true);
@@ -452,9 +523,30 @@ export class AdminSession {
             },
           ),
         );
+        confirmed = true;
       });
-    } finally {
-      this.notifyClosed('Sesión administrativa cerrada.');
+    } catch (error) {
+      // ONLY treat explicit ADMIN_SESSION_REVOKED / ADMIN_SESSION_EXPIRED as confirmed server termination.
+      // Never treat arbitrary 401 (e.g. ADMIN_UNAUTHENTICATED) or network/503 errors as closed.
+      if (isConfirmedSessionTermination401(error)) {
+        confirmed = true;
+        closedMessage = this.terminationReason(error as HttpErrorResponse);
+      } else {
+        if (error instanceof HttpErrorResponse && error.status === 401) {
+          this.accessToken = '';
+          this.accessExpiresAtMs = 0;
+        } else if (
+          error instanceof HttpErrorResponse &&
+          error.status === 403 &&
+          apiErrorCode(error) === 'CSRF_INVALID'
+        ) {
+          this.csrf = undefined;
+        }
+        throw error;
+      }
+    }
+    if (confirmed) {
+      this.notifyClosed(closedMessage);
     }
   }
 
@@ -471,8 +563,15 @@ export class AdminSession {
 
   handleProtectedFailure(error: unknown) {
     if (error instanceof HttpErrorResponse) {
+      if (isConfirmedSessionTermination401(error)) {
+        this.handleConfirmedTermination401(error, true);
+        return;
+      }
       if (error.status === 401) {
-        this.handleExplicit401(error, true);
+        // Non-termination 401 (e.g. access token expired in flight) does NOT confirm server revocation:
+        // drop only in-memory access token without closing other tabs.
+        this.accessToken = '';
+        this.accessExpiresAtMs = 0;
         return;
       }
       if (error.status === 403) {
@@ -485,15 +584,8 @@ export class AdminSession {
     }
   }
 
-  private handleExplicit401(error: HttpErrorResponse, navigate: boolean) {
-    const code = apiErrorCode(error);
-    const reason =
-      code === 'ADMIN_SESSION_EXPIRED'
-        ? 'Sesión expirada por inactividad o límite máximo.'
-        : code === 'ADMIN_SESSION_REVOKED'
-          ? 'Sesión cerrada o revocada.'
-          : 'Inicia sesión para continuar.';
-    this.clearToUnauthenticated(navigate, reason);
+  private handleConfirmedTermination401(error: HttpErrorResponse, navigate: boolean) {
+    this.clearToUnauthenticated(navigate, this.terminationReason(error));
     this.channel?.postMessage('closed');
   }
 

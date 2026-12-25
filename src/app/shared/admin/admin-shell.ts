@@ -19,6 +19,7 @@ import {
 import { BrandLogo } from '../design/brand-logo';
 import { ThemeToggle } from '../design/theme-toggle';
 import { AdminSession } from '../../core/session/admin-session';
+import { adminErrorMessage } from '../../core/api/admin-auth-api';
 import { ReauthModal } from './reauth-modal';
 
 @Component({
@@ -119,6 +120,9 @@ import { ReauthModal } from './reauth-modal';
         </aside>
 
         <main class="admin-workspace-main">
+          @if (logoutError()) {
+            <p class="feedback error" role="alert">{{ logoutError() }}</p>
+          }
           <ng-content />
         </main>
       </div>
@@ -153,6 +157,7 @@ export class AdminShell {
 
   readonly menuOpen = signal(false);
   readonly signingOut = signal(false);
+  readonly logoutError = signal('');
 
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
@@ -181,8 +186,16 @@ export class AdminShell {
   async signOut() {
     if (this.signingOut()) return;
     this.signingOut.set(true);
+    this.logoutError.set('');
     try {
       await this.session.logout(false);
+    } catch (error) {
+      this.logoutError.set(
+        adminErrorMessage(
+          error,
+          'No se pudo confirmar el cierre de sesión en el servidor. Inténtalo de nuevo.',
+        ),
+      );
     } finally {
       this.signingOut.set(false);
     }
