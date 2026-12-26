@@ -105,6 +105,12 @@ export const AUDIT_OUTCOME_TONES: Record<string, AdminBadgeTone> = {
   denied: 'danger',
 };
 
+export const ACTOR_TYPE_LABELS: Record<string, string> = {
+  owner: 'Propietario',
+  system: 'Sistema',
+  user: 'Usuario',
+};
+
 export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   safety_report_received: 'Nueva denuncia recibida',
   admin_security_event: 'Evento de seguridad administrativa',

@@ -90,6 +90,7 @@ type AdminNavSection =
               class="admin-logout-btn"
               fill="outline"
               type="button"
+              aria-label="Cerrar sesión"
               [disabled]="signingOut()"
               (click)="signOut()"
             >

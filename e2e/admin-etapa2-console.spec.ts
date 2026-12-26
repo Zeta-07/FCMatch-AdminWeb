@@ -487,6 +487,7 @@ test('Etapa 2: barra lateral Stitch, tablero enlazado, expedientes, solo lectura
 
   await page.getByRole('button', { name: 'Cerrar expediente' }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cerrar diálogo' })).toBeVisible();
   await expect(page.getByText('Medida aplicada')).toHaveCount(0);
   await page
     .locator('ion-textarea textarea')
@@ -526,12 +527,13 @@ test('Etapa 2: barra lateral Stitch, tablero enlazado, expedientes, solo lectura
   await page.getByRole('button', { name: 'Marcar todas como leídas' }).click();
   expect(lastReadAllSeq).toBe(2);
 
-  // 5) Sistema verídico + comprobación 390px sin desbordamiento en claro
+  // 5) Sistema verídico + comprobación 390px sin desbordamiento en claro y nombre accesible logout móvil
   await page.goto('/sistema');
   await expect(page.getByText('No verificado')).toBeVisible();
   await page.getByRole('button', { name: 'Activar tema claro' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );

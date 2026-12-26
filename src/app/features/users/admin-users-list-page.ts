@@ -54,7 +54,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           fill="outline"
           label="Usuario o ID público"
           labelPlacement="stacked"
-          placeholder="Prefijo (mín. 2) o ID de 8 dígitos"
+          placeholder="Usuario (mín. 2) o ID público"
           [value]="q()"
           (ionInput)="q.set(($event.detail.value ?? '').toString())"
         />

@@ -677,7 +677,12 @@ ion-modal.admin-reauth-modal::part(content) {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: center;
   gap: 0.75rem;
+}
+
+.admin-modal-body form .admin-modal-actions ion-button[type='submit'] {
+  min-height: 2.75rem;
 }
 
 /* Existing Arena intro & connection styles preserved */

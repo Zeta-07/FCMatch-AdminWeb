@@ -39,7 +39,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
         </ion-button>
       </section>
 
-      <article class="admin-detail-card">
+      <article class="admin-detail-card admin-section-gap">
         <h2>Conectividad principal</h2>
         <fc-api-status />
       </article>
@@ -60,9 +60,9 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           </ion-button>
         </div>
       } @else if (status(); as data) {
-        <section class="admin-detail-grid" aria-label="Estado de servicios">
+        <section class="admin-services-grid" aria-label="Estado de servicios">
           <article class="admin-detail-card">
-            <div class="admin-page-head">
+            <div class="admin-card-head">
               <h2>API de plataforma</h2>
               <fc-admin-status-badge
                 [label]="serviceLabel(data.services.api.status)"
@@ -76,7 +76,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           </article>
 
           <article class="admin-detail-card">
-            <div class="admin-page-head">
+            <div class="admin-card-head">
               <h2>Base de datos PostgreSQL</h2>
               <fc-admin-status-badge
                 [label]="serviceLabel(data.services.database.status)"
@@ -90,7 +90,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           </article>
 
           <article class="admin-detail-card">
-            <div class="admin-page-head">
+            <div class="admin-card-head">
               <h2>Almacenamiento de objetos</h2>
               <fc-admin-status-badge
                 [label]="serviceLabel(data.services.storage.status)"
@@ -102,7 +102,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           </article>
 
           <article class="admin-detail-card">
-            <div class="admin-page-head">
+            <div class="admin-card-head">
               <h2>Correo saliente (SMTP)</h2>
               <fc-admin-status-badge
                 [label]="serviceLabel(data.services.mail.status)"
@@ -114,7 +114,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           </article>
         </section>
 
-        <article class="admin-detail-card">
+        <article class="admin-detail-card admin-section-gap">
           <h2>Tareas programadas</h2>
           <p class="admin-muted">
             Última ejecución registrada por cada tarea de competición en la base de datos.

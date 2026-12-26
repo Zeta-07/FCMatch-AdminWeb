@@ -8,14 +8,12 @@ import {
   signal,
 } from '@angular/core';
 import { IonButton } from '@ionic/angular/ion-button';
-import { IonContent } from '@ionic/angular/ion-content';
-import { IonHeader } from '@ionic/angular/ion-header';
+import { IonIcon } from '@ionic/angular/ion-icon';
 import { IonModal } from '@ionic/angular/ion-modal';
 import { IonSelect } from '@ionic/angular/ion-select';
 import { IonSelectOption } from '@ionic/angular/ion-select-option';
 import { IonTextarea } from '@ionic/angular/ion-textarea';
-import { IonTitle } from '@ionic/angular/ion-title';
-import { IonToolbar } from '@ionic/angular/ion-toolbar';
+import { closeOutline, shieldCheckmarkOutline } from 'ionicons/icons';
 import { Feedback } from '../identity/feedback';
 
 export interface AdminConfirmResult {
@@ -26,110 +24,120 @@ export interface AdminConfirmResult {
 @Component({
   selector: 'fc-admin-confirm-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    IonModal,
-    IonHeader,
-    IonToolbar,
-    IonTitle,
-    IonContent,
-    IonButton,
-    IonSelect,
-    IonSelectOption,
-    IonTextarea,
-    Feedback,
-  ],
+  imports: [IonModal, IonButton, IonIcon, IonSelect, IonSelectOption, IonTextarea, Feedback],
   template: `
     <ion-modal
       [isOpen]="open()"
       cssClass="admin-reauth-modal"
       [backdropDismiss]="!busy()"
       (didDismiss)="handleDismiss()"
+      aria-labelledby="admin-confirm-title"
     >
       <ng-template>
-        <ion-header>
-          <ion-toolbar>
-            <ion-title id="admin-confirm-title">{{ title() }}</ion-title>
-          </ion-toolbar>
-        </ion-header>
-        <ion-content>
-          <form
-            class="admin-reauth-form"
-            role="alertdialog"
-            aria-labelledby="admin-confirm-title"
-            (submit)="submit($event)"
-            novalidate
-          >
-            <p class="admin-muted">{{ description() }}</p>
-
-            @if (requireOutcome()) {
-              <div class="admin-field-group">
-                <ion-select
-                  fill="outline"
-                  label="Resultado del cierre"
-                  labelPlacement="stacked"
-                  interface="popover"
-                  [value]="outcome()"
-                  [disabled]="busy()"
-                  (ionChange)="onOutcomeChange($event)"
-                >
-                  <ion-select-option value="no_action"> Sin intervención </ion-select-option>
-                  <ion-select-option value="insufficient_evidence">
-                    Evidencia insuficiente
-                  </ion-select-option>
-                </ion-select>
+        <section
+          class="admin-modal-panel"
+          role="alertdialog"
+          aria-labelledby="admin-confirm-title"
+          aria-describedby="admin-confirm-desc"
+        >
+          <header class="admin-modal-header">
+            <div class="admin-modal-heading">
+              <span class="admin-modal-icon" aria-hidden="true">
+                <ion-icon [icon]="shieldIcon" />
+              </span>
+              <div>
+                <h2 id="admin-confirm-title">{{ title() }}</h2>
+                <p id="admin-confirm-desc" class="muted">{{ description() }}</p>
               </div>
-            }
-
-            @if (requireReason()) {
-              <div class="admin-field-group">
-                <ion-textarea
-                  fill="outline"
-                  label="Motivo obligatorio"
-                  labelPlacement="stacked"
-                  [rows]="4"
-                  [maxlength]="500"
-                  [value]="reason()"
-                  [disabled]="busy()"
-                  placeholder="Describe brevemente la justificación de esta decisión (mínimo 10 caracteres)."
-                  (ionInput)="onReasonInput($event)"
-                />
-                <p class="admin-field-help" aria-live="polite">
-                  {{ trimmedReason().length }} / 500 caracteres (mínimo 10).
-                </p>
-              </div>
-            }
-
-            <fc-feedback
-              [error]="error() || localError()"
-              [busy]="busy()"
-              busyText="Guardando decisión..."
-            />
-
-            <div class="admin-actions-row">
-              <ion-button
-                type="button"
-                fill="outline"
-                class="admin-action-btn"
-                [disabled]="busy()"
-                (click)="cancelled.emit()"
-              >
-                Cancelar
-              </ion-button>
-              <ion-button
-                type="submit"
-                class="admin-action-btn"
-                [disabled]="busy() || !canSubmit()"
-              >
-                {{ confirmLabel() }}
-              </ion-button>
             </div>
-          </form>
-        </ion-content>
+            <ion-button
+              class="modal-close-btn"
+              fill="clear"
+              type="button"
+              aria-label="Cerrar diálogo"
+              [disabled]="busy()"
+              (click)="cancelled.emit()"
+            >
+              <ion-icon slot="icon-only" [icon]="closeIcon" aria-hidden="true" />
+            </ion-button>
+          </header>
+
+          <div class="admin-modal-body">
+            <form (submit)="submit($event)" novalidate [attr.aria-busy]="busy()">
+              @if (requireOutcome()) {
+                <div class="admin-field-group">
+                  <ion-select
+                    fill="outline"
+                    label="Resultado del cierre"
+                    labelPlacement="stacked"
+                    interface="popover"
+                    [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
+                    [value]="outcome()"
+                    [disabled]="busy()"
+                    (ionChange)="onOutcomeChange($event)"
+                  >
+                    <ion-select-option value="no_action"> Sin intervención </ion-select-option>
+                    <ion-select-option value="insufficient_evidence">
+                      Evidencia insuficiente
+                    </ion-select-option>
+                  </ion-select>
+                </div>
+              }
+
+              @if (requireReason()) {
+                <div class="admin-field-group">
+                  <ion-textarea
+                    fill="outline"
+                    label="Motivo obligatorio"
+                    labelPlacement="stacked"
+                    [rows]="4"
+                    [maxlength]="500"
+                    [value]="reason()"
+                    [disabled]="busy()"
+                    placeholder="Describe brevemente la justificación de esta decisión (mínimo 10 caracteres)."
+                    (ionInput)="onReasonInput($event)"
+                  />
+                  <p class="admin-field-help" aria-live="polite">
+                    {{ trimmedReason().length }} / 500 caracteres (mínimo 10).
+                  </p>
+                </div>
+              }
+
+              <fc-feedback
+                [error]="error() || localError()"
+                [busy]="busy()"
+                busyText="Guardando decisión..."
+              />
+
+              <div class="admin-modal-actions">
+                <ion-button
+                  type="button"
+                  fill="outline"
+                  class="admin-action-btn"
+                  [disabled]="busy()"
+                  (click)="cancelled.emit()"
+                >
+                  Cancelar
+                </ion-button>
+                <ion-button
+                  type="submit"
+                  class="admin-action-btn"
+                  [disabled]="busy() || !canSubmit()"
+                >
+                  {{ confirmLabel() }}
+                </ion-button>
+              </div>
+            </form>
+          </div>
+        </section>
       </ng-template>
     </ion-modal>
   `,
 })
 export class AdminConfirmDialog {
+  protected readonly shieldIcon = shieldCheckmarkOutline;
+  protected readonly closeIcon = closeOutline;
+
   readonly open = input<boolean>(false);
   readonly title = input.required<string>();
   readonly description = input.required<string>();

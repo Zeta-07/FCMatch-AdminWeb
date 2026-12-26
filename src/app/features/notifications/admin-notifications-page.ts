@@ -67,6 +67,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
       </section>
 
       <ion-segment
+        class="admin-notif-segment"
         [value]="filter()"
         (ionChange)="onFilterChange($event)"
         aria-label="Filtrar notificaciones"

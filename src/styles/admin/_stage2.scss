@@ -6,30 +6,48 @@
   border-top: 1px solid var(--border-subtle);
 }
 
-.admin-bell-btn {
-  --padding-start: 0.5rem;
-  --padding-end: 0.5rem;
+.admin-bell-wrap {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.admin-bell-btn {
+  --padding-start: 0.45rem;
+  --padding-end: 0.45rem;
   min-width: 44px;
   min-height: 44px;
   color: var(--text-primary);
 }
 
+.admin-bell-btn.is-active {
+  color: var(--arena-action);
+}
+
+.admin-bell-icon {
+  font-size: 1.35rem;
+}
+
 .admin-bell-badge {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  min-width: 1.2rem;
-  height: 1.2rem;
-  padding: 0 0.3rem;
+  top: 2px;
+  right: 2px;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.28rem;
   border-radius: 999px;
+  border: 2px solid var(--arena-header-surface);
   background: var(--arena-action);
   color: var(--color-on-primary);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 800;
-  line-height: 1.2rem;
-  text-align: center;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 .admin-bell-badge-warn {
@@ -108,9 +126,15 @@
 
 .admin-table-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: var(--arena-radius-panel);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
+  box-shadow: var(--arena-shadow);
+}
+
+.admin-table-action-btn {
+  white-space: nowrap;
 }
 
 .admin-table {
@@ -284,6 +308,7 @@
   justify-content: center;
   gap: 0.75rem;
   padding: 2rem 1.25rem;
+  margin-bottom: 1.25rem;
   text-align: center;
   border-radius: var(--arena-radius-panel);
   background: var(--bg-surface);
@@ -303,8 +328,40 @@
 .admin-detail-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-  gap: 1rem;
-  margin-bottom: 1rem;
+  gap: 1.15rem;
+  margin-bottom: 1.15rem;
+}
+
+.admin-services-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15rem;
+  margin-bottom: 1.15rem;
+}
+
+.admin-section-gap {
+  margin-bottom: 1.15rem;
+}
+
+.admin-audit-detail-card {
+  margin-top: 1.15rem;
+}
+
+.admin-meta-line {
+  margin: -0.5rem 0 1.15rem;
+}
+
+.admin-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+
+  h2,
+  h3 {
+    margin: 0;
+  }
 }
 
 .admin-detail-card {
@@ -347,13 +404,16 @@
 .admin-page-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
 
   h1 {
-    margin: 0;
+    margin: 0 0 0.35rem;
+    font-size: clamp(2rem, 4vw, 2.75rem);
+    letter-spacing: -0.025em;
+    line-height: 1.05;
   }
 }
 
@@ -451,11 +511,43 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-bottom: 1rem;
+  margin: 1.15rem 0 1rem;
+}
+
+.admin-notif-segment {
+  margin-bottom: 1.15rem;
+}
+
+ion-select[fill='outline'],
+ion-textarea[fill='outline'] {
+  --border-radius: var(--arena-radius-control);
+  --border-color: var(--ion-border-color);
+  --color: var(--text-primary);
+  --highlight-color-focused: var(--focus-color);
+  --highlight-color-invalid: var(--status-danger);
+  --highlight-color-valid: var(--border-color);
+}
+
+ion-select[fill='outline'] {
+  min-height: 3rem;
+}
+
+ion-popover.admin-select-popover {
+  --max-height: min(19rem, calc(100dvh - 2rem));
+}
+
+.admin-modal-body form .admin-modal-actions ion-button[type='submit'] {
+  min-height: 2.75rem;
 }
 
 .admin-chip-btn {
   min-height: 44px;
+}
+
+@media (width <= 48rem) {
+  .admin-services-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .admin-snapshot-quote {
@@ -486,6 +578,10 @@
     --padding-end: 0.45rem;
     min-width: 44px;
     min-height: 44px;
+  }
+
+  .admin-logout-btn ion-icon[slot='start'] {
+    margin-inline: 0;
   }
 }
 

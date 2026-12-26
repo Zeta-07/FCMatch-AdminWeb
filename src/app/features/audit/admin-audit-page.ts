@@ -15,6 +15,7 @@ import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { AdminStatusBadge, type AdminBadgeTone } from '../../shared/admin/admin-status-badge';
 import {
+  ACTOR_TYPE_LABELS,
   AUDIT_OUTCOME_LABELS,
   AUDIT_OUTCOME_TONES,
   formatLocalDateTime,
@@ -167,7 +168,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                         type="button"
                         fill="clear"
                         size="small"
-                        class="admin-action-btn"
+                        class="admin-action-btn admin-table-action-btn"
                         (click)="selected.set(selected()?.id === ev.id ? null : ev)"
                       >
                         {{ selected()?.id === ev.id ? 'Ocultar' : 'Ver detalle' }}
@@ -191,8 +192,11 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           />
 
           @if (selected(); as sel) {
-            <article class="admin-detail-card" aria-label="Detalle del evento de auditoría">
-              <div class="admin-page-head">
+            <article
+              class="admin-detail-card admin-audit-detail-card"
+              aria-label="Detalle del evento de auditoría"
+            >
+              <div class="admin-card-head">
                 <h2>Detalle de evento · {{ sel.action }}</h2>
                 <ion-button
                   type="button"
@@ -211,7 +215,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                 </div>
                 <div>
                   <dt>Actor</dt>
-                  <dd>{{ sel.actorType }}</dd>
+                  <dd>{{ actorLabel(sel.actorType) }}</dd>
                 </div>
                 <div>
                   <dt>Correlación</dt>
@@ -276,6 +280,9 @@ export class AdminAuditPage extends AccessiblePage {
 
   outcomeLabel(o: string) {
     return AUDIT_OUTCOME_LABELS[o] ?? o;
+  }
+  actorLabel(a: string) {
+    return ACTOR_TYPE_LABELS[a] ?? a;
   }
   outcomeTone(o: string): AdminBadgeTone {
     return AUDIT_OUTCOME_TONES[o] ?? 'neutral';

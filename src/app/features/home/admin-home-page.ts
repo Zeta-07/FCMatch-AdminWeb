@@ -68,7 +68,9 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           </a>
         </section>
 
-        <p class="admin-field-help">Última actualización: {{ formatDate(data.observedAt) }}</p>
+        <p class="admin-field-help admin-meta-line">
+          Última actualización: {{ formatDate(data.observedAt) }}
+        </p>
       }
 
       <section class="admin-detail-grid">
