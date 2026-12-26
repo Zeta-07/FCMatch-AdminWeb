@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonButton } from '@ionic/angular/ion-button';
+import { IonLabel } from '@ionic/angular/ion-label';
 import { IonSegment } from '@ionic/angular/ion-segment';
 import { IonSegmentButton } from '@ionic/angular/ion-segment-button';
-import { IonLabel } from '@ionic/angular/ion-label';
+import { IonSelect } from '@ionic/angular/ion-select';
+import { IonSelectOption } from '@ionic/angular/ion-select-option';
 import { AdminConsoleApi } from '../../core/api/admin-console-api';
 import { adminErrorMessage } from '../../core/api/admin-auth-api';
 import { AdminNotificationsState } from '../../core/api/admin-notifications-state';
@@ -30,6 +32,8 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
     IonSegment,
     IonSegmentButton,
     IonLabel,
+    IonSelect,
+    IonSelectOption,
   ],
   template: `
     <fc-admin-shell>
@@ -66,22 +70,42 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
         </div>
       </section>
 
-      <ion-segment
-        class="admin-notif-segment"
-        [value]="filter()"
-        (ionChange)="onFilterChange($event)"
-        aria-label="Filtrar notificaciones"
-      >
-        <ion-segment-button value="all">
-          <ion-label>Todas</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="unread">
-          <ion-label>No leídas</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="read">
-          <ion-label>Leídas</ion-label>
-        </ion-segment-button>
-      </ion-segment>
+      <div class="admin-notif-controls">
+        <ion-segment
+          class="admin-notif-segment"
+          [value]="filter()"
+          (ionChange)="onFilterChange($event)"
+          aria-label="Filtrar notificaciones por lectura"
+        >
+          <ion-segment-button value="all">
+            <ion-label>Todas</ion-label>
+          </ion-segment-button>
+          <ion-segment-button value="unread">
+            <ion-label>No leídas</ion-label>
+          </ion-segment-button>
+          <ion-segment-button value="read">
+            <ion-label>Leídas</ion-label>
+          </ion-segment-button>
+        </ion-segment>
+
+        <ion-select
+          class="admin-notif-type-select"
+          fill="outline"
+          label="Tipo de aviso"
+          labelPlacement="stacked"
+          interface="popover"
+          [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
+          [value]="typeFilter()"
+          (ionChange)="onTypeChange(($event.detail.value ?? 'all').toString())"
+        >
+          <ion-select-option value="all">Todos los tipos</ion-select-option>
+          <ion-select-option value="safety_report_received">Denuncias</ion-select-option>
+          <ion-select-option value="admin_security_event"
+            >Seguridad administrativa</ion-select-option
+          >
+          <ion-select-option value="system_job_failed">Sistema y tareas</ion-select-option>
+        </ion-select>
+      </div>
 
       @if (feedback()) {
         <p class="feedback success" role="status">{{ feedback() }}</p>
@@ -160,6 +184,9 @@ export class AdminNotificationsPage extends AccessiblePage {
   private readonly router = inject(Router);
 
   readonly filter = signal<'all' | 'unread' | 'read'>('all');
+  readonly typeFilter = signal<
+    'all' | 'safety_report_received' | 'admin_security_event' | 'system_job_failed'
+  >('all');
   readonly activeCursor = signal<string | null>(null);
   readonly cursorStack = signal<(string | null)[]>([]);
 
@@ -196,6 +223,20 @@ export class AdminNotificationsPage extends AccessiblePage {
     const val = String(event.detail.value ?? 'all');
     if (val === 'all' || val === 'unread' || val === 'read') {
       this.filter.set(val);
+      this.activeCursor.set(null);
+      this.cursorStack.set([]);
+      void this.load();
+    }
+  }
+
+  onTypeChange(val: string) {
+    if (
+      val === 'all' ||
+      val === 'safety_report_received' ||
+      val === 'admin_security_event' ||
+      val === 'system_job_failed'
+    ) {
+      this.typeFilter.set(val);
       this.activeCursor.set(null);
       this.cursorStack.set([]);
       void this.load();
@@ -290,6 +331,7 @@ export class AdminNotificationsPage extends AccessiblePage {
       const res = await this.api.listNotifications({
         limit: 20,
         filter: this.filter(),
+        ...(this.typeFilter() !== 'all' ? { type: this.typeFilter() } : {}),
         ...(this.activeCursor() ? { cursor: this.activeCursor()! } : {}),
       });
       if (seq !== this.loadSeq) return;

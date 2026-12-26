@@ -38,6 +38,7 @@ import { IonButton } from '@ionic/angular/ion-button';
 export class AdminPager {
   readonly mode = input<'page' | 'cursor'>('page');
   readonly page = input<number | null>(1);
+  readonly totalPages = input<number | null>(null);
   readonly limit = input<number>(20);
   readonly total = input<number | null>(null);
   readonly count = input<number>(0);
@@ -64,10 +65,12 @@ export class AdminPager {
     if (this.mode() === 'page' && this.total() !== null && this.page() !== null) {
       const total = this.total()!;
       if (total === 0) return 'Sin resultados';
-      const start = (this.page()! - 1) * this.limit() + 1;
+      const currentPage = this.page()!;
+      const pages = this.totalPages() ?? Math.max(1, Math.ceil(total / Math.max(1, this.limit())));
+      const start = (currentPage - 1) * this.limit() + 1;
       const end = Math.min(start + this.count() - 1, total);
-      return `Mostrando ${start}–${end} de ${total}`;
+      return `Página ${currentPage} de ${pages} · Mostrando ${start}–${end} de ${total}`;
     }
-    return `Mostrando ${this.count()} elementos en esta página`;
+    return `Navegación por cursor · Mostrando ${this.count()} elementos`;
   });
 }

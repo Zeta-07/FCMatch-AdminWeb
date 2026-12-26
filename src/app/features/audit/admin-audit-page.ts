@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IonButton } from '@ionic/angular/ion-button';
 import { IonInput } from '@ionic/angular/ion-input';
@@ -11,13 +11,16 @@ import type {
   AdminAuditPage as AdminAuditPageDto,
 } from '../../core/api/types.gen';
 import { AdminShell } from '../../shared/admin/admin-shell';
+import { AdminFilterShell } from '../../shared/admin/admin-filter-shell';
 import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { AdminStatusBadge, type AdminBadgeTone } from '../../shared/admin/admin-status-badge';
 import {
   ACTOR_TYPE_LABELS,
+  AUDIT_ACTION_LABELS,
   AUDIT_OUTCOME_LABELS,
   AUDIT_OUTCOME_TONES,
+  AUDIT_RESOURCE_LABELS,
   formatLocalDateTime,
 } from '../../shared/admin/admin-labels';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
@@ -27,6 +30,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AdminShell,
+    AdminFilterShell,
     AdminPager,
     AdminStatePanel,
     AdminStatusBadge,
@@ -57,64 +61,97 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
         </ion-button>
       </section>
 
-      <form class="admin-filter-bar" (submit)="applyFilters($event)">
-        <ion-input
-          fill="outline"
-          label="Referencia o recurso"
-          labelPlacement="stacked"
-          placeholder="Ej. D-1001 o identificador"
-          [value]="q()"
-          (ionInput)="q.set(($event.detail.value ?? '').toString())"
-        />
-
-        <ion-select
-          fill="outline"
-          label="Resultado"
-          labelPlacement="stacked"
-          interface="popover"
-          [value]="outcome()"
-          (ionChange)="outcome.set(($event.detail.value ?? 'all').toString())"
-        >
-          <ion-select-option value="all">Todos</ion-select-option>
-          <ion-select-option value="success">Correcto</ion-select-option>
-          <ion-select-option value="failure">Fallido</ion-select-option>
-          <ion-select-option value="denied">Denegado</ion-select-option>
-        </ion-select>
-
-        <ion-input
-          fill="outline"
-          type="date"
-          label="Desde"
-          labelPlacement="stacked"
-          [value]="fromDate()"
-          (ionInput)="fromDate.set(($event.detail.value ?? '').toString())"
-        />
-
-        <ion-input
-          fill="outline"
-          type="date"
-          label="Hasta"
-          labelPlacement="stacked"
-          [value]="toDate()"
-          (ionInput)="toDate.set(($event.detail.value ?? '').toString())"
-        />
-
-        <div class="admin-filter-actions">
-          <ion-button type="submit" size="small" class="admin-action-btn" [disabled]="loading()">
-            Aplicar
-          </ion-button>
-          <ion-button
-            type="button"
+      <fc-admin-filter-shell label="Filtros de auditoría" [activeCount]="activeFiltersCount()">
+        <form class="admin-filter-bar" (submit)="applyFilters($event)">
+          <ion-input
             fill="outline"
-            size="small"
-            class="admin-action-btn"
-            [disabled]="loading()"
-            (click)="resetFilters()"
+            label="Referencia o identificador"
+            labelPlacement="stacked"
+            placeholder="Ej. D-1042"
+            [value]="q()"
+            (ionInput)="q.set(($event.detail.value ?? '').toString())"
+          />
+
+          <ion-select
+            fill="outline"
+            label="Acción"
+            labelPlacement="stacked"
+            interface="popover"
+            [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
+            [value]="action()"
+            (ionChange)="action.set(($event.detail.value ?? '').toString())"
           >
-            Limpiar
-          </ion-button>
-        </div>
-      </form>
+            <ion-select-option value="">Todas las acciones</ion-select-option>
+            @for (entry of actionOptions; track entry.value) {
+              <ion-select-option [value]="entry.value">{{ entry.label }}</ion-select-option>
+            }
+          </ion-select>
+
+          <ion-select
+            fill="outline"
+            label="Recurso"
+            labelPlacement="stacked"
+            interface="popover"
+            [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
+            [value]="resourceType()"
+            (ionChange)="resourceType.set(($event.detail.value ?? '').toString())"
+          >
+            <ion-select-option value="">Todos los recursos</ion-select-option>
+            @for (entry of resourceOptions; track entry.value) {
+              <ion-select-option [value]="entry.value">{{ entry.label }}</ion-select-option>
+            }
+          </ion-select>
+
+          <ion-select
+            fill="outline"
+            label="Resultado"
+            labelPlacement="stacked"
+            interface="popover"
+            [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
+            [value]="outcome()"
+            (ionChange)="outcome.set(($event.detail.value ?? 'all').toString())"
+          >
+            <ion-select-option value="all">Todos</ion-select-option>
+            <ion-select-option value="success">Correcto</ion-select-option>
+            <ion-select-option value="failure">Fallido</ion-select-option>
+            <ion-select-option value="denied">Denegado</ion-select-option>
+          </ion-select>
+
+          <ion-input
+            fill="outline"
+            type="date"
+            label="Desde (fecha)"
+            labelPlacement="stacked"
+            [value]="fromDate()"
+            (ionInput)="fromDate.set(($event.detail.value ?? '').toString())"
+          />
+
+          <ion-input
+            fill="outline"
+            type="date"
+            label="Hasta (fecha)"
+            labelPlacement="stacked"
+            [value]="toDate()"
+            (ionInput)="toDate.set(($event.detail.value ?? '').toString())"
+          />
+
+          <div class="admin-filter-actions">
+            <ion-button type="submit" size="small" class="admin-action-btn" [disabled]="loading()">
+              Aplicar
+            </ion-button>
+            <ion-button
+              type="button"
+              fill="outline"
+              size="small"
+              class="admin-action-btn"
+              [disabled]="loading()"
+              (click)="resetFilters()"
+            >
+              Limpiar
+            </ion-button>
+          </div>
+        </form>
+      </fc-admin-filter-shell>
 
       @if (loading() && !data()) {
         <fc-admin-state-panel state="loading" message="Cargando registros de auditoría..." />
@@ -127,6 +164,9 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
             message="No hay eventos de auditoría para este filtro."
           />
         } @else {
+          <p class="admin-table-scroll-hint" aria-hidden="true">
+            Desliza horizontalmente para ver todas las columnas →
+          </p>
           <div class="admin-table-wrap">
             <table class="admin-table">
               <thead>
@@ -134,15 +174,15 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                   <th scope="col">Fecha</th>
                   <th scope="col">Acción</th>
                   <th scope="col">Resultado</th>
-                  <th scope="col">Referencia</th>
+                  <th scope="col">Recurso</th>
                   <th scope="col">Detalle</th>
                 </tr>
               </thead>
               <tbody>
                 @for (ev of result.items; track ev.id) {
                   <tr>
-                    <td>{{ formatDate(ev.occurredAt) }}</td>
-                    <td class="admin-mono">{{ ev.action }}</td>
+                    <td class="admin-mono">{{ formatDate(ev.occurredAt) }}</td>
+                    <td>{{ actionLabel(ev.action) }}</td>
                     <td>
                       <fc-admin-status-badge
                         [label]="outcomeLabel(ev.outcome)"
@@ -155,12 +195,10 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                           class="admin-row-link admin-mono"
                           [routerLink]="['/denuncias', ev.caseId]"
                         >
-                          {{ ev.caseRef }}
+                          {{ resourceLabel(ev.resourceType) }} · {{ ev.caseRef }}
                         </a>
-                      } @else if (ev.resourceId) {
-                        <span class="admin-mono">{{ ev.resourceType }} · {{ ev.resourceId }}</span>
                       } @else {
-                        <span>{{ ev.resourceType }}</span>
+                        <span>{{ resourceLabel(ev.resourceType) }}</span>
                       }
                     </td>
                     <td>
@@ -197,7 +235,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
               aria-label="Detalle del evento de auditoría"
             >
               <div class="admin-card-head">
-                <h2>Detalle de evento · {{ sel.action }}</h2>
+                <h2>{{ actionLabel(sel.action) }}</h2>
                 <ion-button
                   type="button"
                   fill="outline"
@@ -211,26 +249,48 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
               <dl class="admin-kv-list">
                 <div>
                   <dt>Fecha</dt>
-                  <dd>{{ formatDate(sel.occurredAt) }}</dd>
+                  <dd class="admin-mono">{{ formatDate(sel.occurredAt) }}</dd>
                 </div>
                 <div>
                   <dt>Actor</dt>
                   <dd>{{ actorLabel(sel.actorType) }}</dd>
                 </div>
                 <div>
-                  <dt>Correlación</dt>
-                  <dd class="admin-mono">{{ sel.correlationId }}</dd>
+                  <dt>Recurso</dt>
+                  <dd>{{ resourceLabel(sel.resourceType) }}</dd>
                 </div>
                 <div>
-                  <dt>Recurso</dt>
-                  <dd class="admin-mono">{{ sel.resourceType }} {{ sel.resourceId || '' }}</dd>
+                  <dt>Resultado</dt>
+                  <dd>
+                    <fc-admin-status-badge
+                      [label]="outcomeLabel(sel.outcome)"
+                      [tone]="outcomeTone(sel.outcome)"
+                    />
+                  </dd>
                 </div>
               </dl>
               @if (sel.reason) {
                 <p class="admin-snapshot-quote">{{ sel.reason }}</p>
               }
-              @if (metadataEntries(sel).length > 0) {
+              <details class="admin-details">
+                <summary>Identificadores técnicos</summary>
                 <dl class="admin-kv-list">
+                  <div>
+                    <dt>Código de acción</dt>
+                    <dd class="admin-mono">{{ sel.action }}</dd>
+                  </div>
+                  <div>
+                    <dt>Tipo de recurso</dt>
+                    <dd class="admin-mono">{{ sel.resourceType }}</dd>
+                  </div>
+                  <div>
+                    <dt>ID de recurso</dt>
+                    <dd class="admin-mono">{{ sel.resourceId || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>ID de correlación</dt>
+                    <dd class="admin-mono">{{ sel.correlationId }}</dd>
+                  </div>
                   @for (entry of metadataEntries(sel); track entry.key) {
                     <div>
                       <dt>{{ entry.key }}</dt>
@@ -238,7 +298,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                     </div>
                   }
                 </dl>
-              }
+              </details>
             </article>
           }
         }
@@ -250,6 +310,8 @@ export class AdminAuditPage extends AccessiblePage {
   private readonly api = inject(AdminConsoleApi);
 
   readonly q = signal('');
+  readonly action = signal('');
+  readonly resourceType = signal('');
   readonly outcome = signal('all');
   readonly fromDate = signal('');
   readonly toDate = signal('');
@@ -263,6 +325,27 @@ export class AdminAuditPage extends AccessiblePage {
   private loadSeq = 0;
 
   protected readonly formatDate = formatLocalDateTime;
+  protected readonly actionOptions = Object.entries(AUDIT_ACTION_LABELS).map(([value, label]) => ({
+    value,
+    label,
+  }));
+  protected readonly resourceOptions = Object.entries(AUDIT_RESOURCE_LABELS).map(
+    ([value, label]) => ({
+      value,
+      label,
+    }),
+  );
+
+  readonly activeFiltersCount = computed(() => {
+    let n = 0;
+    if (this.q().trim()) n += 1;
+    if (this.action()) n += 1;
+    if (this.resourceType()) n += 1;
+    if (this.outcome() !== 'all') n += 1;
+    if (this.fromDate()) n += 1;
+    if (this.toDate()) n += 1;
+    return n;
+  });
 
   override ionViewDidEnter() {
     super.ionViewDidEnter();
@@ -278,6 +361,12 @@ export class AdminAuditPage extends AccessiblePage {
     this.selected.set(null);
   }
 
+  actionLabel(a: string) {
+    return AUDIT_ACTION_LABELS[a] ?? a;
+  }
+  resourceLabel(r: string) {
+    return AUDIT_RESOURCE_LABELS[r] ?? r;
+  }
   outcomeLabel(o: string) {
     return AUDIT_OUTCOME_LABELS[o] ?? o;
   }
@@ -305,6 +394,8 @@ export class AdminAuditPage extends AccessiblePage {
 
   resetFilters() {
     this.q.set('');
+    this.action.set('');
+    this.resourceType.set('');
     this.outcome.set('all');
     this.fromDate.set('');
     this.toDate.set('');
@@ -336,13 +427,13 @@ export class AdminAuditPage extends AccessiblePage {
   private toUtcBounds(): { from?: string; to?: string } {
     const out: { from?: string; to?: string } = {};
     if (this.fromDate()) {
-      const start = new Date(`${this.fromDate()}T00:00:00`);
+      const start = new Date(`${this.fromDate()}T00:00:00Z`);
       if (!Number.isNaN(start.getTime())) out.from = start.toISOString();
     }
     if (this.toDate()) {
-      const end = new Date(`${this.toDate()}T00:00:00`);
+      const end = new Date(`${this.toDate()}T00:00:00Z`);
       if (!Number.isNaN(end.getTime())) {
-        end.setDate(end.getDate() + 1);
+        end.setUTCDate(end.getUTCDate() + 1);
         out.to = end.toISOString();
       }
     }
@@ -359,6 +450,8 @@ export class AdminAuditPage extends AccessiblePage {
         limit: 20,
         outcome: this.outcome(),
         ...(this.q().trim() ? { q: this.q().trim() } : {}),
+        ...(this.action() ? { action: this.action() } : {}),
+        ...(this.resourceType() ? { resourceType: this.resourceType() } : {}),
         ...(bounds.from ? { from: bounds.from } : {}),
         ...(bounds.to ? { to: bounds.to } : {}),
         ...(this.activeCursor() ? { cursor: this.activeCursor()! } : {}),

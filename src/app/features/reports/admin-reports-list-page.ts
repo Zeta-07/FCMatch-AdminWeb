@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonButton } from '@ionic/angular/ion-button';
 import { IonInput } from '@ionic/angular/ion-input';
@@ -8,6 +8,7 @@ import { AdminConsoleApi } from '../../core/api/admin-console-api';
 import { adminErrorMessage } from '../../core/api/admin-auth-api';
 import type { AdminSafetyCasePage } from '../../core/api/types.gen';
 import { AdminShell } from '../../shared/admin/admin-shell';
+import { AdminFilterShell } from '../../shared/admin/admin-filter-shell';
 import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { AdminStatusBadge, type AdminBadgeTone } from '../../shared/admin/admin-status-badge';
@@ -25,6 +26,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AdminShell,
+    AdminFilterShell,
     AdminPager,
     AdminStatePanel,
     AdminStatusBadge,
@@ -53,73 +55,94 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
         </ion-button>
       </section>
 
-      <form class="admin-filter-bar" (submit)="applyFilters($event)">
-        <ion-input
-          fill="outline"
-          label="Referencia"
-          labelPlacement="stacked"
-          placeholder="Ej. D-1001"
-          [value]="q()"
-          (ionInput)="q.set(($event.detail.value ?? '').toString())"
-        />
-
-        <ion-select
-          fill="outline"
-          label="Estado"
-          labelPlacement="stacked"
-          interface="popover"
-          [value]="status()"
-          (ionChange)="status.set(($event.detail.value ?? 'all').toString())"
-        >
-          <ion-select-option value="all">Todos</ion-select-option>
-          <ion-select-option value="open">Abiertas (Recibida y En revisión)</ion-select-option>
-          <ion-select-option value="received">Recibida</ion-select-option>
-          <ion-select-option value="in_review">En revisión</ion-select-option>
-          <ion-select-option value="closed">Cerrada</ion-select-option>
-        </ion-select>
-
-        <ion-select
-          fill="outline"
-          label="Categoría"
-          labelPlacement="stacked"
-          interface="popover"
-          [value]="category()"
-          (ionChange)="category.set(($event.detail.value ?? '').toString())"
-        >
-          <ion-select-option value="">Todas</ion-select-option>
-          @for (entry of categories; track entry.value) {
-            <ion-select-option [value]="entry.value">{{ entry.label }}</ion-select-option>
-          }
-        </ion-select>
-
-        <ion-select
-          fill="outline"
-          label="Ordenar por"
-          labelPlacement="stacked"
-          interface="popover"
-          [value]="sortBy()"
-          (ionChange)="sortBy.set(($event.detail.value ?? 'createdAt').toString())"
-        >
-          <ion-select-option value="createdAt">Fecha de denuncia</ion-select-option>
-          <ion-select-option value="lastTransitionAt">Último movimiento</ion-select-option>
-        </ion-select>
-
-        <div class="admin-filter-actions">
-          <ion-button type="submit" size="small" class="admin-action-btn" [disabled]="loading()">
-            Aplicar
-          </ion-button>
-          <ion-button
-            type="button"
+      <fc-admin-filter-shell label="Filtros de denuncias" [activeCount]="activeFiltersCount()">
+        <form class="admin-filter-bar" (submit)="applyFilters($event)">
+          <ion-input
             fill="outline"
-            size="small"
-            class="admin-action-btn"
-            [disabled]="loading()"
-            (click)="resetFilters()"
+            label="Referencia"
+            labelPlacement="stacked"
+            placeholder="Ej. D-1001"
+            [value]="q()"
+            (ionInput)="q.set(($event.detail.value ?? '').toString())"
+          />
+
+          <ion-select
+            fill="outline"
+            label="Estado"
+            labelPlacement="stacked"
+            interface="popover"
+            [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
+            [value]="status()"
+            (ionChange)="status.set(($event.detail.value ?? 'all').toString())"
           >
-            Limpiar
-          </ion-button>
-        </div>
-      </form>
+            <ion-select-option value="all">Todos</ion-select-option>
+            <ion-select-option value="open">Abiertas (Recibida y En revisión)</ion-select-option>
+            <ion-select-option value="received">Recibida</ion-select-option>
+            <ion-select-option value="in_review">En revisión</ion-select-option>
+            <ion-select-option value="closed">Cerrada</ion-select-option>
+          </ion-select>
+
+          <ion-select
+            fill="outline"
+            label="Categoría"
+            labelPlacement="stacked"
+            interface="popover"
+            [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
+            [value]="category()"
+            (ionChange)="category.set(($event.detail.value ?? '').toString())"
+          >
+            <ion-select-option value="">Todas</ion-select-option>
+            @for (entry of categories; track entry.value) {
+              <ion-select-option [value]="entry.value">{{ entry.label }}</ion-select-option>
+            }
+          </ion-select>
+
+          <ion-select
+            fill="outline"
+            label="Antigüedad"
+            labelPlacement="stacked"
+            interface="popover"
+            [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
+            [value]="age()"
+            (ionChange)="age.set(($event.detail.value ?? 'all').toString())"
+          >
+            <ion-select-option value="all">Cualquier fecha</ion-select-option>
+            <ion-select-option value="24h">Últimas 24 horas</ion-select-option>
+            <ion-select-option value="7d">Últimos 7 días</ion-select-option>
+            <ion-select-option value="30d">Últimos 30 días</ion-select-option>
+            <ion-select-option value="90d">Últimos 90 días</ion-select-option>
+          </ion-select>
+
+          <ion-select
+            fill="outline"
+            label="Ordenar por"
+            labelPlacement="stacked"
+            interface="popover"
+            [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
+            [value]="sortBy()"
+            (ionChange)="sortBy.set(($event.detail.value ?? 'createdAt').toString())"
+          >
+            <ion-select-option value="createdAt">Fecha de denuncia</ion-select-option>
+            <ion-select-option value="lastTransitionAt">Último movimiento</ion-select-option>
+          </ion-select>
+
+          <div class="admin-filter-actions">
+            <ion-button type="submit" size="small" class="admin-action-btn" [disabled]="loading()">
+              Aplicar
+            </ion-button>
+            <ion-button
+              type="button"
+              fill="outline"
+              size="small"
+              class="admin-action-btn"
+              [disabled]="loading()"
+              (click)="resetFilters()"
+            >
+              Limpiar
+            </ion-button>
+          </div>
+        </form>
+      </fc-admin-filter-shell>
 
       @if (loading() && !data()) {
         <fc-admin-state-panel state="loading" message="Cargando expedientes..." />
@@ -132,6 +155,9 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
             message="No se encontraron expedientes con los filtros actuales."
           />
         } @else {
+          <p class="admin-table-scroll-hint" aria-hidden="true">
+            Desliza horizontalmente para ver todas las columnas →
+          </p>
           <div class="admin-table-wrap">
             <table class="admin-table">
               <thead>
@@ -183,6 +209,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           <fc-admin-pager
             [mode]="cursorMode() ? 'cursor' : 'page'"
             [page]="result.page"
+            [totalPages]="result.totalPages"
             [limit]="result.limit"
             [total]="result.total"
             [count]="result.items.length"
@@ -205,6 +232,7 @@ export class AdminReportsListPage extends AccessiblePage {
   readonly q = signal('');
   readonly status = signal('all');
   readonly category = signal('');
+  readonly age = signal('all');
   readonly sortBy = signal('createdAt');
   readonly page = signal(1);
   readonly cursorMode = signal(false);
@@ -222,12 +250,24 @@ export class AdminReportsListPage extends AccessiblePage {
     label,
   }));
 
+  readonly activeFiltersCount = computed(() => {
+    let n = 0;
+    if (this.q().trim()) n += 1;
+    if (this.status() !== 'all') n += 1;
+    if (this.category()) n += 1;
+    if (this.age() !== 'all') n += 1;
+    if (this.sortBy() !== 'createdAt') n += 1;
+    return n;
+  });
+
   override ionViewDidEnter() {
     super.ionViewDidEnter();
     const qp = this.route.snapshot.queryParamMap;
     this.q.set(qp.get('q') ?? '');
     this.status.set(qp.get('status') ?? 'all');
     this.category.set(qp.get('category') ?? '');
+    const qpAge = qp.get('age') ?? 'all';
+    this.age.set(['all', '24h', '7d', '30d', '90d'].includes(qpAge) ? qpAge : 'all');
     this.sortBy.set(qp.get('sortBy') ?? 'createdAt');
     const parsedPage = Number.parseInt(qp.get('page') ?? '1', 10);
     this.page.set(
@@ -275,6 +315,7 @@ export class AdminReportsListPage extends AccessiblePage {
     this.q.set('');
     this.status.set('all');
     this.category.set('');
+    this.age.set('all');
     this.sortBy.set('createdAt');
     this.page.set(1);
     this.cursorMode.set(false);
@@ -331,10 +372,23 @@ export class AdminReportsListPage extends AccessiblePage {
         q: this.q().trim() || null,
         status: this.status() === 'all' ? null : this.status(),
         category: this.category() || null,
+        age: this.age() === 'all' ? null : this.age(),
         sortBy: this.sortBy() === 'createdAt' ? null : this.sortBy(),
         page: this.page() > 1 ? this.page() : null,
       },
     });
+  }
+
+  private ageFromIso(): string | undefined {
+    const nowMs = Date.now();
+    const map: Record<string, number> = {
+      '24h': 24 * 3_600_000,
+      '7d': 7 * 86_400_000,
+      '30d': 30 * 86_400_000,
+      '90d': 90 * 86_400_000,
+    };
+    const delta = map[this.age()];
+    return delta ? new Date(nowMs - delta).toISOString() : undefined;
   }
 
   async load() {
@@ -342,6 +396,7 @@ export class AdminReportsListPage extends AccessiblePage {
     this.loading.set(true);
     this.error.set('');
     try {
+      const from = this.ageFromIso();
       const query: Record<string, string | number | undefined> = {
         limit: 20,
         status: this.status(),
@@ -349,6 +404,7 @@ export class AdminReportsListPage extends AccessiblePage {
         sortDir: 'desc',
         ...(this.q().trim() ? { q: this.q().trim() } : {}),
         ...(this.category() ? { category: this.category() } : {}),
+        ...(from ? { from } : {}),
         ...(this.cursorMode() && this.activeCursor()
           ? { cursor: this.activeCursor()! }
           : { page: this.page() }),

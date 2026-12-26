@@ -119,6 +119,9 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           <p class="admin-muted">
             Última ejecución registrada por cada tarea de competición en la base de datos.
           </p>
+          <p class="admin-table-scroll-hint" aria-hidden="true">
+            Desliza horizontalmente para ver todas las columnas →
+          </p>
           <div class="admin-table-wrap">
             <table class="admin-table">
               <thead>

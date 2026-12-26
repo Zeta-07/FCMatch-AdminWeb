@@ -182,11 +182,11 @@ test('Etapa 2: barra lateral Stitch, tablero enlazado, expedientes, solo lectura
       json: {
         mode: 'page',
         limit: 20,
-        total: 1,
+        total: 45,
         page: 1,
-        totalPages: 1,
-        nextCursor: null,
-        hasNext: false,
+        totalPages: 3,
+        nextCursor: 'cursor-p2',
+        hasNext: true,
         items: [buildCaseDetail()],
       },
     }),
@@ -473,9 +473,10 @@ test('Etapa 2: barra lateral Stitch, tablero enlazado, expedientes, solo lectura
   const homeText = await page.locator('main').innerText();
   expect(homeText).not.toMatch(/Etapa\s+[1-4]|Fase\s+10|RF-08C/i);
 
-  // 2) Navegar desde KPI Denuncias abiertas -> Bandeja -> Detalle D-1042
+  // 2) Navegar desde KPI Denuncias abiertas -> Bandeja (Página X de Y + Antigüedad) -> Detalle D-1042
   await page.getByRole('link', { name: /Denuncias abiertas/i }).click();
   await expect(page).toHaveURL(/\/denuncias\?status=open/);
+  await expect(page.getByText('Página 1 de 3 · Mostrando 1–1 de 45')).toBeVisible();
   await page.getByRole('link', { name: 'D-1042' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Expediente D-1042' })).toBeVisible();
   // Referencia opaca del denunciante (D3)
@@ -514,12 +515,15 @@ test('Etapa 2: barra lateral Stitch, tablero enlazado, expedientes, solo lectura
   await page.getByRole('link', { name: 'Partidos en disputa' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Partidos' })).toBeVisible();
 
-  // 4) Auditoría y Notificaciones (read-all con upToSeq)
+  // 4) Auditoría (etiquetas en español + identificadores técnicos en desplegable) y Notificaciones (read-all con upToSeq)
   await page
     .locator('fc-admin-matches-list-page')
     .getByRole('link', { name: 'Auditoría', exact: true })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Auditoría' })).toBeVisible();
+  await expect(page.locator('table').getByText('Expediente cerrado')).toBeVisible();
+  await page.getByRole('button', { name: 'Ver detalle' }).first().click();
+  await page.getByText('Identificadores técnicos').click();
   await expect(page.getByText('safety_case_closed')).toBeVisible();
 
   await page.goto('/notificaciones');

@@ -123,6 +123,9 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                 message="Este usuario no tiene expedientes asociados."
               />
             } @else {
+              <p class="admin-table-scroll-hint" aria-hidden="true">
+                Desliza horizontalmente para ver todas las columnas →
+              </p>
               <div class="admin-table-wrap">
                 <table class="admin-table">
                   <thead>
@@ -160,6 +163,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
               <fc-admin-pager
                 mode="page"
                 [page]="rep.page"
+                [totalPages]="rep.totalPages"
                 [limit]="rep.limit"
                 [total]="rep.total"
                 [count]="rep.items.length"
@@ -178,6 +182,9 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                 message="Este usuario no participa en ningún torneo."
               />
             } @else {
+              <p class="admin-table-scroll-hint" aria-hidden="true">
+                Desliza horizontalmente para ver todas las columnas →
+              </p>
               <div class="admin-table-wrap">
                 <table class="admin-table">
                   <thead>
@@ -223,6 +230,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
               <fc-admin-pager
                 mode="page"
                 [page]="tr.page"
+                [totalPages]="tr.totalPages"
                 [limit]="tr.limit"
                 [total]="tr.total"
                 [count]="tr.items.length"

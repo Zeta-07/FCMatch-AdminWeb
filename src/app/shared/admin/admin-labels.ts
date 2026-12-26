@@ -53,8 +53,8 @@ export const TOURNAMENT_STATUS_LABELS: Record<string, string> = {
 export const TOURNAMENT_STATUS_TONES: Record<string, AdminBadgeTone> = {
   draft: 'locked',
   open: 'info',
-  in_progress: 'warning',
-  finished: 'success',
+  in_progress: 'success',
+  finished: 'neutral',
   cancelled: 'danger',
 };
 
@@ -86,11 +86,11 @@ export const MATCH_STATUS_LABELS: Record<string, string> = {
 export const MATCH_STATUS_TONES: Record<string, AdminBadgeTone> = {
   blocked: 'locked',
   pending: 'warning',
-  reported: 'warning',
+  reported: 'info',
   confirmed: 'success',
   disputed: 'danger',
-  cancelled: 'neutral',
-  wo: 'neutral',
+  cancelled: 'danger',
+  wo: 'warning',
 };
 
 export const AUDIT_OUTCOME_LABELS: Record<string, string> = {
@@ -107,8 +107,52 @@ export const AUDIT_OUTCOME_TONES: Record<string, AdminBadgeTone> = {
 
 export const ACTOR_TYPE_LABELS: Record<string, string> = {
   owner: 'Propietario',
+  operator_cli: 'Consola local (CLI)',
   system: 'Sistema',
   user: 'Usuario',
+};
+
+export const AUDIT_ACTION_LABELS: Record<string, string> = {
+  safety_case_review_started: 'Revisión de expediente iniciada',
+  safety_case_closed: 'Expediente cerrado',
+  safety_case_reopened: 'Expediente reabierto',
+  admin_login_succeeded: 'Inicio de sesión administrativo',
+  admin_login_failed: 'Intento de acceso fallido',
+  admin_login_locked: 'Acceso bloqueado por intentos',
+  admin_login_challenge_issued: 'Desafío de verificación emitido',
+  admin_mfa_failed: 'Código de verificación incorrecto',
+  admin_mfa_locked: 'Verificación MFA bloqueada',
+  admin_recovery_code_used: 'Acceso con código de recuperación',
+  admin_recovery_failed: 'Código de recuperación incorrecto',
+  admin_recovery_locked: 'Recuperación MFA bloqueada',
+  admin_session_replaced: 'Sesión anterior reemplazada',
+  admin_session_replay_detected: 'Reuso de sesión detectado',
+  admin_reauthenticated: 'Reautenticación confirmada',
+  admin_reauth_failed: 'Reautenticación fallida',
+  admin_reauth_locked: 'Reautenticación bloqueada',
+  admin_password_changed: 'Contraseña actualizada',
+  admin_password_change_failed: 'Cambio de contraseña fallido',
+  admin_totp_rotation_started: 'Rotación TOTP iniciada',
+  admin_totp_rotated: 'Clave TOTP actualizada',
+  admin_totp_rotation_failed: 'Rotación TOTP fallida',
+  admin_totp_rotation_expired: 'Rotación TOTP caducada',
+  admin_totp_rotation_canceled: 'Rotación TOTP cancelada',
+  admin_recovery_codes_regenerated: 'Códigos de recuperación regenerados',
+  admin_logout: 'Cierre de sesión',
+  admin_logout_all: 'Cierre global de sesión',
+  admin_account_provisioned: 'Cuenta del propietario aprovisionada',
+  admin_exceptional_recovery: 'Recuperación excepcional ejecutada',
+  admin_auth_rate_limited: 'Límite de solicitudes alcanzado',
+};
+
+export const AUDIT_RESOURCE_LABELS: Record<string, string> = {
+  safety_case: 'Expediente de denuncia',
+  admin_account: 'Cuenta administrativa',
+  admin_session: 'Sesión administrativa',
+  admin_auth_challenge: 'Desafío MFA',
+  admin_totp_factor: 'Factor TOTP',
+  admin_recovery_codes: 'Códigos de recuperación',
+  admin_auth: 'Autenticación administrativa',
 };
 
 export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
@@ -137,12 +181,34 @@ export const JOB_LABELS: Record<string, string> = {
   evidence_cleanup: 'Limpieza de evidencias finalizadas',
 };
 
+export function matchStageLabel(
+  phase: 'regular' | 'knockout' | null | undefined,
+  roundNumber: number | null | undefined,
+  groupNumber: number | null | undefined,
+  tournamentFormat: string | null | undefined,
+): string {
+  if (phase === 'regular') {
+    const parts: string[] = [];
+    if (groupNumber) parts.push(`Grupo ${groupNumber}`);
+    if (roundNumber) parts.push(`Jornada ${roundNumber}`);
+    return parts.length > 0 ? parts.join(' · ') : 'Fase regular';
+  }
+  if (phase === 'knockout') {
+    const prefix = tournamentFormat === 'knockout' ? 'Ronda' : 'Eliminatorias · Ronda';
+    return roundNumber ? `${prefix} ${roundNumber}` : 'Eliminatorias';
+  }
+  return '—';
+}
+
 export function formatLocalDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
   return new Intl.DateTimeFormat('es-ES', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   }).format(date);
 }

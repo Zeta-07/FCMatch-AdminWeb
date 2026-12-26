@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonButton } from '@ionic/angular/ion-button';
 import { IonInput } from '@ionic/angular/ion-input';
@@ -8,6 +8,7 @@ import { AdminConsoleApi } from '../../core/api/admin-console-api';
 import { adminErrorMessage } from '../../core/api/admin-auth-api';
 import type { AdminUserPage } from '../../core/api/types.gen';
 import { AdminShell } from '../../shared/admin/admin-shell';
+import { AdminFilterShell } from '../../shared/admin/admin-filter-shell';
 import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { AdminStatusBadge } from '../../shared/admin/admin-status-badge';
@@ -20,6 +21,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AdminShell,
+    AdminFilterShell,
     AdminPager,
     AdminStatePanel,
     AdminStatusBadge,
@@ -49,57 +51,61 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
         </ion-button>
       </section>
 
-      <form class="admin-filter-bar" (submit)="applyFilters($event)">
-        <ion-input
-          fill="outline"
-          label="Usuario o ID público"
-          labelPlacement="stacked"
-          placeholder="Usuario (mín. 2) o ID público"
-          [value]="q()"
-          (ionInput)="q.set(($event.detail.value ?? '').toString())"
-        />
-
-        <ion-select
-          fill="outline"
-          label="Estado de verificación"
-          labelPlacement="stacked"
-          interface="popover"
-          [value]="accountStatus()"
-          (ionChange)="accountStatus.set(($event.detail.value ?? 'all').toString())"
-        >
-          <ion-select-option value="all">Todos</ion-select-option>
-          <ion-select-option value="active">Cuenta verificada</ion-select-option>
-          <ion-select-option value="email_unverified">Correo pendiente</ion-select-option>
-        </ion-select>
-
-        <ion-select
-          fill="outline"
-          label="Ordenar por"
-          labelPlacement="stacked"
-          interface="popover"
-          [value]="sortBy()"
-          (ionChange)="sortBy.set(($event.detail.value ?? 'createdAt').toString())"
-        >
-          <ion-select-option value="createdAt">Fecha de registro</ion-select-option>
-          <ion-select-option value="username">Nombre de usuario</ion-select-option>
-        </ion-select>
-
-        <div class="admin-filter-actions">
-          <ion-button type="submit" size="small" class="admin-action-btn" [disabled]="loading()">
-            Aplicar
-          </ion-button>
-          <ion-button
-            type="button"
+      <fc-admin-filter-shell label="Filtros de usuarios" [activeCount]="activeFiltersCount()">
+        <form class="admin-filter-bar" (submit)="applyFilters($event)">
+          <ion-input
             fill="outline"
-            size="small"
-            class="admin-action-btn"
-            [disabled]="loading()"
-            (click)="resetFilters()"
+            label="Usuario o ID público"
+            labelPlacement="stacked"
+            placeholder="Usuario (mín. 2) o ID público"
+            [value]="q()"
+            (ionInput)="q.set(($event.detail.value ?? '').toString())"
+          />
+
+          <ion-select
+            fill="outline"
+            label="Estado de verificación"
+            labelPlacement="stacked"
+            interface="popover"
+            [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
+            [value]="accountStatus()"
+            (ionChange)="accountStatus.set(($event.detail.value ?? 'all').toString())"
           >
-            Limpiar
-          </ion-button>
-        </div>
-      </form>
+            <ion-select-option value="all">Todos</ion-select-option>
+            <ion-select-option value="active">Cuenta verificada</ion-select-option>
+            <ion-select-option value="email_unverified">Correo pendiente</ion-select-option>
+          </ion-select>
+
+          <ion-select
+            fill="outline"
+            label="Ordenar por"
+            labelPlacement="stacked"
+            interface="popover"
+            [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
+            [value]="sortBy()"
+            (ionChange)="sortBy.set(($event.detail.value ?? 'createdAt').toString())"
+          >
+            <ion-select-option value="createdAt">Fecha de registro</ion-select-option>
+            <ion-select-option value="username">Nombre de usuario</ion-select-option>
+          </ion-select>
+
+          <div class="admin-filter-actions">
+            <ion-button type="submit" size="small" class="admin-action-btn" [disabled]="loading()">
+              Aplicar
+            </ion-button>
+            <ion-button
+              type="button"
+              fill="outline"
+              size="small"
+              class="admin-action-btn"
+              [disabled]="loading()"
+              (click)="resetFilters()"
+            >
+              Limpiar
+            </ion-button>
+          </div>
+        </form>
+      </fc-admin-filter-shell>
 
       @if (loading() && !data()) {
         <fc-admin-state-panel state="loading" message="Cargando usuarios..." />
@@ -112,6 +118,9 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
             message="No hay usuarios que coincidan con la búsqueda."
           />
         } @else {
+          <p class="admin-table-scroll-hint" aria-hidden="true">
+            Desliza horizontalmente para ver todas las columnas →
+          </p>
           <div class="admin-table-wrap">
             <table class="admin-table">
               <thead>
@@ -154,6 +163,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           <fc-admin-pager
             [mode]="cursorMode() ? 'cursor' : 'page'"
             [page]="result.page"
+            [totalPages]="result.totalPages"
             [limit]="result.limit"
             [total]="result.total"
             [count]="result.items.length"
@@ -187,6 +197,14 @@ export class AdminUsersListPage extends AccessiblePage {
   private loadSeq = 0;
 
   protected readonly formatDate = formatLocalDateTime;
+
+  readonly activeFiltersCount = computed(() => {
+    let n = 0;
+    if (this.q().trim()) n += 1;
+    if (this.accountStatus() !== 'all') n += 1;
+    if (this.sortBy() !== 'createdAt') n += 1;
+    return n;
+  });
 
   override ionViewDidEnter() {
     super.ionViewDidEnter();
