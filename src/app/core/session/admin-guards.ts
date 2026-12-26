@@ -2,8 +2,11 @@ import { inject } from '@angular/core';
 import { CanActivateFn, CanMatchFn, Router } from '@angular/router';
 import { AdminSession } from './admin-session';
 
+const SAFE_ADMIN_PATH =
+  /^\/(?:inicio|seguridad|sistema|auditoria|notificaciones|denuncias(?:\/[0-9a-f-]{36})?|usuarios(?:\/[0-9a-f-]{36})?|torneos(?:\/[0-9a-f-]{36}(?:\/partidos\/[0-9a-f-]{36})?)?|partidos)(?:\?[^\s#]*)?$/i;
+
 function safeReturnPath(url: string): string {
-  if (url.startsWith('/inicio') || url.startsWith('/seguridad') || url.startsWith('/sistema')) {
+  if (SAFE_ADMIN_PATH.test(url)) {
     return url;
   }
   return '/inicio';

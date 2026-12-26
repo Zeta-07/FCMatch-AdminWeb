@@ -363,9 +363,7 @@ test('Etapa 1 disponibilidad: distingue rollback confirmado 503, corte ambiguo y
   refreshMode = 'ok';
   await page.getByRole('button', { name: 'Comprobar disponibilidad' }).click();
   await expect(page).toHaveURL(/\/inicio$/);
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Base administrativa protegida' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
 
   // 2) Ambiguous 504 on refresh -> unavailable view with ambiguous warning, NEVER auto-retries refresh!
   refreshMode = 'ambiguous504';
@@ -876,9 +874,7 @@ test('Regresión SEC-01, SEC-02, SEC-09 y SEC-11: reauth/logout-all con access v
   await expect(page.getByRole('heading', { level: 1, name: 'Seguridad' })).toBeVisible();
   const tab2 = await context.newPage();
   await tab2.goto('/inicio');
-  await expect(
-    tab2.getByRole('heading', { level: 1, name: 'Base administrativa protegida' }),
-  ).toBeVisible();
+  await expect(tab2.getByRole('heading', { level: 1, name: 'Inicio' })).toBeVisible();
 
   // SEC-02: Reauthenticate with expired in-memory access token completes cleanly (no navigator.locks deadlock!).
   const beforeReauthRefreshes = refreshCount;
