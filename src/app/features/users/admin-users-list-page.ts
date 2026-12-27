@@ -11,10 +11,14 @@ import { AdminShell } from '../../shared/admin/admin-shell';
 import { AdminFilterShell } from '../../shared/admin/admin-filter-shell';
 import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
-import { AdminStatusBadge } from '../../shared/admin/admin-status-badge';
+import { AdminStatusBadge, type AdminBadgeTone } from '../../shared/admin/admin-status-badge';
 import { AdminAvatar } from '../../shared/admin/admin-avatar';
 import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanup';
-import { formatLocalDateTime } from '../../shared/admin/admin-labels';
+import {
+  ACCOUNT_STATUS_LABELS,
+  ACCOUNT_STATUS_TONES,
+  formatLocalDateTime,
+} from '../../shared/admin/admin-labels';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 
 @Component({
@@ -38,7 +42,9 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
       <section class="admin-page-head">
         <div>
           <h1 class="arena-display" tabindex="-1">Usuarios</h1>
-          <p class="admin-muted">Directorio de cuentas registradas en consulta de solo lectura.</p>
+          <p class="admin-muted">
+            Directorio de cuentas registradas, estado vigente y gestión de medidas administrativas.
+          </p>
         </div>
         <ion-button
           type="button"
@@ -65,7 +71,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
 
           <ion-select
             fill="outline"
-            label="Estado de verificación"
+            label="Estado de cuenta"
             labelPlacement="stacked"
             interface="popover"
             [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
@@ -73,8 +79,11 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
             (ionChange)="accountStatus.set(($event.detail.value ?? 'all').toString())"
           >
             <ion-select-option value="all">Todos</ion-select-option>
-            <ion-select-option value="active">Cuenta verificada</ion-select-option>
+            <ion-select-option value="active">Activa</ion-select-option>
             <ion-select-option value="email_unverified">Correo pendiente</ion-select-option>
+            <ion-select-option value="restricted">Restringida</ion-select-option>
+            <ion-select-option value="full_block">Bloqueo total</ion-select-option>
+            <ion-select-option value="suspended">Con suspensión vigente</ion-select-option>
           </ion-select>
 
           <ion-select
@@ -148,9 +157,12 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                     <td class="admin-mono">#{{ u.publicNumber }}</td>
                     <td>
                       <fc-admin-status-badge
-                        [label]="u.emailVerified ? 'Verificada' : 'Correo pendiente'"
-                        [tone]="u.emailVerified ? 'success' : 'warning'"
+                        [label]="accountStatusLabel(u.accountStatus)"
+                        [tone]="accountStatusTone(u.accountStatus)"
                       />
+                      @if (u.activeMeasure; as am) {
+                        <p class="admin-field-help">Hasta {{ formatDate(am.expiresAt) }}</p>
+                      }
                     </td>
                     <td class="admin-mono">{{ u.openReportsCount }}</td>
                     <td class="admin-mono">{{ u.tournamentsCount }}</td>
@@ -230,7 +242,14 @@ export class AdminUsersListPage extends AccessiblePage {
     const qp = this.route.snapshot.queryParamMap;
     const safeQ = qp.get('q') ?? '';
     const rawAccount = qp.get('accountStatus') ?? 'all';
-    const safeAccount = ['all', 'active', 'email_unverified'].includes(rawAccount)
+    const safeAccount = [
+      'all',
+      'active',
+      'email_unverified',
+      'restricted',
+      'full_block',
+      'suspended',
+    ].includes(rawAccount)
       ? rawAccount
       : 'all';
     const rawSortBy = qp.get('sortBy') ?? 'createdAt';
@@ -257,6 +276,14 @@ export class AdminUsersListPage extends AccessiblePage {
 
   ionViewWillLeave() {
     this.clearPrivateState();
+  }
+
+  accountStatusLabel(status: string): string {
+    return ACCOUNT_STATUS_LABELS[status] ?? status;
+  }
+
+  accountStatusTone(status: string): AdminBadgeTone {
+    return ACCOUNT_STATUS_TONES[status] ?? 'neutral';
   }
 
   applyFilters(event: Event) {

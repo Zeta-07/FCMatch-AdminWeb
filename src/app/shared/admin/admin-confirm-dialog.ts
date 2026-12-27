@@ -16,8 +16,14 @@ import { IonTextarea } from '@ionic/angular/ion-textarea';
 import { closeOutline, shieldCheckmarkOutline } from 'ionicons/icons';
 import { Feedback } from '../identity/feedback';
 
+export interface AdminConfirmMeasureOption {
+  readonly id: string;
+  readonly label: string;
+}
+
 export interface AdminConfirmResult {
-  readonly outcome?: 'no_action' | 'insufficient_evidence';
+  readonly outcome?: 'no_action' | 'insufficient_evidence' | 'measure_applied';
+  readonly linkedMeasureId?: string;
   readonly reason: string;
 }
 
@@ -80,8 +86,32 @@ export interface AdminConfirmResult {
                     <ion-select-option value="insufficient_evidence">
                       Evidencia insuficiente
                     </ion-select-option>
+                    @if (availableMeasures().length > 0) {
+                      <ion-select-option value="measure_applied">
+                        Medida aplicada
+                      </ion-select-option>
+                    }
                   </ion-select>
                 </div>
+
+                @if (outcome() === 'measure_applied') {
+                  <div class="admin-field-group">
+                    <ion-select
+                      fill="outline"
+                      label="Medida registrada vinculada"
+                      labelPlacement="stacked"
+                      interface="popover"
+                      [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
+                      [value]="linkedMeasureId()"
+                      [disabled]="busy()"
+                      (ionChange)="onMeasureChange($event)"
+                    >
+                      @for (m of availableMeasures(); track m.id) {
+                        <ion-select-option [value]="m.id">{{ m.label }}</ion-select-option>
+                      }
+                    </ion-select>
+                  </div>
+                }
               }
 
               @if (requireReason()) {
@@ -122,6 +152,7 @@ export interface AdminConfirmResult {
                 <ion-button
                   type="submit"
                   class="admin-action-btn"
+                  [color]="confirmColor()"
                   [disabled]="busy() || !canSubmit()"
                 >
                   {{ confirmLabel() }}
@@ -142,7 +173,9 @@ export class AdminConfirmDialog {
   readonly title = input.required<string>();
   readonly description = input.required<string>();
   readonly confirmLabel = input<string>('Confirmar');
+  readonly confirmColor = input<'primary' | 'danger'>('primary');
   readonly requireOutcome = input<boolean>(false);
+  readonly availableMeasures = input<readonly AdminConfirmMeasureOption[]>([]);
   readonly requireReason = input<boolean>(true);
   readonly busy = input<boolean>(false);
   readonly error = input<string>('');
@@ -150,12 +183,16 @@ export class AdminConfirmDialog {
   readonly confirmed = output<AdminConfirmResult>();
   readonly cancelled = output<void>();
 
-  readonly outcome = signal<'no_action' | 'insufficient_evidence'>('no_action');
+  readonly outcome = signal<'no_action' | 'insufficient_evidence' | 'measure_applied'>('no_action');
+  readonly linkedMeasureId = signal('');
   readonly reason = signal('');
   readonly localError = signal('');
 
   readonly trimmedReason = computed(() => this.reason().trim());
   readonly canSubmit = computed(() => {
+    if (this.requireOutcome() && this.outcome() === 'measure_applied' && !this.linkedMeasureId()) {
+      return false;
+    }
     if (!this.requireReason()) return true;
     const len = this.trimmedReason().length;
     return len >= 10 && len <= 500;
@@ -167,15 +204,25 @@ export class AdminConfirmDialog {
         this.reason.set('');
         this.localError.set('');
         this.outcome.set('no_action');
+        this.linkedMeasureId.set('');
       }
     });
   }
 
   onOutcomeChange(event: CustomEvent<{ value?: string }>) {
     const val = event.detail.value;
-    if (val === 'no_action' || val === 'insufficient_evidence') {
+    if (val === 'no_action' || val === 'insufficient_evidence' || val === 'measure_applied') {
       this.outcome.set(val);
+      if (val === 'measure_applied' && !this.linkedMeasureId()) {
+        this.linkedMeasureId.set(this.availableMeasures()[0]?.id ?? '');
+      }
+      this.localError.set('');
     }
+  }
+
+  onMeasureChange(event: CustomEvent<{ value?: string }>) {
+    this.linkedMeasureId.set((event.detail.value ?? '').toString());
+    this.localError.set('');
   }
 
   onReasonInput(event: CustomEvent<{ value?: string | null }>) {
@@ -186,6 +233,10 @@ export class AdminConfirmDialog {
   submit(event: Event) {
     event.preventDefault();
     if (this.busy()) return;
+    if (this.requireOutcome() && this.outcome() === 'measure_applied' && !this.linkedMeasureId()) {
+      this.localError.set('Selecciona la medida registrada vinculada al expediente.');
+      return;
+    }
     if (this.requireReason()) {
       const text = this.trimmedReason();
       if (text.length < 10 || text.length > 500) {
@@ -195,6 +246,9 @@ export class AdminConfirmDialog {
     }
     this.confirmed.emit({
       ...(this.requireOutcome() ? { outcome: this.outcome() } : {}),
+      ...(this.requireOutcome() && this.outcome() === 'measure_applied'
+        ? { linkedMeasureId: this.linkedMeasureId() }
+        : {}),
       reason: this.trimmedReason(),
     });
   }

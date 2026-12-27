@@ -62,6 +62,19 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
             <span class="admin-kpi-hint">Supervisar disputas en solo lectura</span>
           </a>
 
+          <a
+            class="admin-kpi-card"
+            routerLink="/usuarios"
+            [queryParams]="{ accountStatus: 'suspended' }"
+          >
+            <span class="admin-kpi-label">Suspensiones vigentes</span>
+            <span class="admin-kpi-value">{{ data.activeSuspensionsCount }}</span>
+            <span class="admin-kpi-hint">
+              {{ data.activeRestrictedUsersCount }} restringidas ·
+              {{ data.activeFullBlockUsersCount }} bloqueo total
+            </span>
+          </a>
+
           <a class="admin-kpi-card" routerLink="/usuarios">
             <span class="admin-kpi-label">Cuentas registradas</span>
             <span class="admin-kpi-value">{{ data.totalUsersCount }}</span>

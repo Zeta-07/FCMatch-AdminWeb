@@ -116,6 +116,10 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   safety_case_review_started: 'Revisión de expediente iniciada',
   safety_case_closed: 'Expediente cerrado',
   safety_case_reopened: 'Expediente reabierto',
+  account_suspension_applied: 'Suspensión de cuenta aplicada',
+  account_suspension_lifted: 'Suspensión de cuenta levantada',
+  content_hidden: 'Contenido ocultado por moderación',
+  content_restored: 'Contenido restaurado por moderación',
   admin_login_succeeded: 'Inicio de sesión administrativo',
   admin_login_failed: 'Intento de acceso fallido',
   admin_login_locked: 'Acceso bloqueado por intentos',
@@ -147,12 +151,65 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
 
 export const AUDIT_RESOURCE_LABELS: Record<string, string> = {
   safety_case: 'Expediente de denuncia',
+  account_measure: 'Medida de cuenta',
+  content_moderation: 'Moderación de contenido',
   admin_account: 'Cuenta administrativa',
   admin_session: 'Sesión administrativa',
   admin_auth_challenge: 'Desafío MFA',
   admin_totp_factor: 'Factor TOTP',
   admin_recovery_codes: 'Códigos de recuperación',
   admin_auth: 'Autenticación administrativa',
+};
+
+export const ACCOUNT_STATUS_LABELS: Record<string, string> = {
+  active: 'Activa',
+  email_unverified: 'Correo pendiente',
+  restricted: 'Restringida',
+  full_block: 'Bloqueo total',
+};
+
+export const ACCOUNT_STATUS_TONES: Record<string, AdminBadgeTone> = {
+  active: 'success',
+  email_unverified: 'warning',
+  restricted: 'warning',
+  full_block: 'danger',
+};
+
+export const MEASURE_MODE_LABELS: Record<string, string> = {
+  restricted: 'Acceso restringido',
+  full_block: 'Bloqueo total',
+};
+
+export const MEASURE_STATUS_LABELS: Record<string, string> = {
+  active: 'Vigente',
+  lifted: 'Levantada',
+  expired: 'Vencida',
+  hidden: 'Oculto',
+  restored: 'Restaurado',
+};
+
+export const MEASURE_STATUS_TONES: Record<string, AdminBadgeTone> = {
+  active: 'danger',
+  lifted: 'info',
+  expired: 'neutral',
+  hidden: 'warning',
+  restored: 'success',
+};
+
+export const DURATION_PRESET_LABELS: Record<string, string> = {
+  '24h': '24 horas',
+  '3d': '3 días',
+  '7d': '7 días',
+  '14d': '14 días',
+  '30d': '30 días',
+  custom: 'Personalizada',
+};
+
+export const CONTENT_SCOPE_LABELS: Record<string, string> = {
+  user_avatar: 'Avatar del perfil',
+  user_league_name: 'Nombre de liga',
+  tournament_name: 'Nombre del torneo',
+  tournament_description: 'Descripción del torneo',
 };
 
 export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
