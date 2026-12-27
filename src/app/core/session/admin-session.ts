@@ -258,7 +258,7 @@ export class AdminSession {
           const wasAuth = this.state() === 'authenticated';
           const confirmedTermination = isConfirmedSessionTermination401(error);
           const reason = confirmedTermination ? this.terminationReason(error) : '';
-          this.clearToUnauthenticated(false, wasAuth ? reason : '');
+          this.clearToUnauthenticated(wasAuth && confirmedTermination, wasAuth ? reason : '');
           if (wasAuth && confirmedTermination) {
             this.channel?.postMessage('closed');
           }
