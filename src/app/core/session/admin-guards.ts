@@ -2,8 +2,11 @@ import { inject } from '@angular/core';
 import { CanActivateFn, CanMatchFn, Router } from '@angular/router';
 import { AdminSession } from './admin-session';
 
+const SAFE_ADMIN_PATH =
+  /^\/(?:inicio|seguridad|sistema|auditoria|notificaciones|denuncias(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|usuarios(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|torneos(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/partidos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)?|partidos)(?:\?[^\s#]*)?$/i;
+
 function safeReturnPath(url: string): string {
-  if (url.startsWith('/inicio') || url.startsWith('/seguridad') || url.startsWith('/sistema')) {
+  if (SAFE_ADMIN_PATH.test(url)) {
     return url;
   }
   return '/inicio';
@@ -12,7 +15,8 @@ function safeReturnPath(url: string): string {
 export const adminAuthMatchGuard: CanMatchFn = async (_route, segments) => {
   const session = inject(AdminSession);
   const router = inject(Router);
-  const target = `/${segments.map((s) => s.path).join('/')}`;
+  const navUrl = router.currentNavigation()?.extractedUrl.toString();
+  const target = navUrl || `/${segments.map((s) => s.path).join('/')}`;
   const result = await session.ensureAuthenticated();
   if (result === 'authenticated') return true;
   session.returnUrl.set(safeReturnPath(target));

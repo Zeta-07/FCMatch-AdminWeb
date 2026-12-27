@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
@@ -10,17 +17,32 @@ import { IonIcon } from '@ionic/angular/ion-icon';
 import { IonToolbar } from '@ionic/angular/ion-toolbar';
 import {
   closeOutline,
+  documentTextOutline,
+  flagOutline,
   gridOutline,
   logOutOutline,
   menuOutline,
+  peopleOutline,
   pulseOutline,
   shieldCheckmarkOutline,
+  trophyOutline,
 } from 'ionicons/icons';
 import { BrandLogo } from '../design/brand-logo';
 import { ThemeToggle } from '../design/theme-toggle';
 import { AdminSession } from '../../core/session/admin-session';
 import { adminErrorMessage } from '../../core/api/admin-auth-api';
+import { AdminBell } from './admin-bell';
 import { ReauthModal } from './reauth-modal';
+
+type AdminNavSection =
+  | 'inicio'
+  | 'denuncias'
+  | 'usuarios'
+  | 'torneos'
+  | 'auditoria'
+  | 'seguridad'
+  | 'sistema'
+  | 'notificaciones';
 
 @Component({
   selector: 'fc-admin-shell',
@@ -35,6 +57,7 @@ import { ReauthModal } from './reauth-modal';
     RouterLink,
     BrandLogo,
     ThemeToggle,
+    AdminBell,
     ReauthModal,
   ],
   template: `
@@ -65,6 +88,7 @@ import { ReauthModal } from './reauth-modal';
             <span class="admin-arena-context">AdminWeb</span>
           </div>
           <ion-buttons class="admin-header-controls">
+            <fc-admin-bell />
             @if (session.session()?.admin?.displayName; as ownerName) {
               <span class="admin-owner-pill">{{ ownerName }}</span>
             }
@@ -73,6 +97,7 @@ import { ReauthModal } from './reauth-modal';
               class="admin-logout-btn"
               fill="outline"
               type="button"
+              aria-label="Cerrar sesión"
               [disabled]="signingOut()"
               (click)="signOut()"
             >
@@ -87,7 +112,7 @@ import { ReauthModal } from './reauth-modal';
     <ion-content class="admin-arena-content">
       <div class="admin-workspace" [class.menu-open]="menuOpen()">
         <aside id="admin-primary-nav" class="admin-sidebar" aria-label="Navegación administrativa">
-          <nav class="admin-nav-list" aria-label="Secciones de AdminWeb">
+          <nav class="admin-nav-list" aria-label="Secciones principales">
             <a
               routerLink="/inicio"
               [class.active]="activeSection() === 'inicio'"
@@ -98,6 +123,42 @@ import { ReauthModal } from './reauth-modal';
               <span>Inicio</span>
             </a>
             <a
+              routerLink="/denuncias"
+              [class.active]="activeSection() === 'denuncias'"
+              [attr.aria-current]="activeSection() === 'denuncias' ? 'page' : null"
+              (click)="closeMenu()"
+            >
+              <ion-icon [icon]="reportsIcon" aria-hidden="true" />
+              <span>Denuncias</span>
+            </a>
+            <a
+              routerLink="/usuarios"
+              [class.active]="activeSection() === 'usuarios'"
+              [attr.aria-current]="activeSection() === 'usuarios' ? 'page' : null"
+              (click)="closeMenu()"
+            >
+              <ion-icon [icon]="usersIcon" aria-hidden="true" />
+              <span>Usuarios</span>
+            </a>
+            <a
+              routerLink="/torneos"
+              [class.active]="activeSection() === 'torneos'"
+              [attr.aria-current]="activeSection() === 'torneos' ? 'page' : null"
+              (click)="closeMenu()"
+            >
+              <ion-icon [icon]="tournamentsIcon" aria-hidden="true" />
+              <span>Torneos</span>
+            </a>
+            <a
+              routerLink="/auditoria"
+              [class.active]="activeSection() === 'auditoria'"
+              [attr.aria-current]="activeSection() === 'auditoria' ? 'page' : null"
+              (click)="closeMenu()"
+            >
+              <ion-icon [icon]="auditIcon" aria-hidden="true" />
+              <span>Auditoría</span>
+            </a>
+            <a
               routerLink="/seguridad"
               [class.active]="activeSection() === 'seguridad'"
               [attr.aria-current]="activeSection() === 'seguridad' ? 'page' : null"
@@ -106,6 +167,9 @@ import { ReauthModal } from './reauth-modal';
               <ion-icon [icon]="securityIcon" aria-hidden="true" />
               <span>Seguridad</span>
             </a>
+          </nav>
+
+          <nav class="admin-nav-list admin-nav-secondary" aria-label="Diagnóstico del sistema">
             <a
               routerLink="/sistema"
               [class.active]="activeSection() === 'sistema'"
@@ -116,7 +180,8 @@ import { ReauthModal } from './reauth-modal';
               <span>Sistema</span>
             </a>
           </nav>
-          <p class="admin-sidebar-footnote muted">Etapa 1 · Acceso y seguridad.</p>
+
+          <p class="admin-sidebar-footnote muted">Panel exclusivo del propietario.</p>
         </aside>
 
         <main class="admin-workspace-main">
@@ -149,6 +214,10 @@ export class AdminShell {
   private readonly router = inject(Router);
 
   protected readonly homeIcon = gridOutline;
+  protected readonly reportsIcon = flagOutline;
+  protected readonly usersIcon = peopleOutline;
+  protected readonly tournamentsIcon = trophyOutline;
+  protected readonly auditIcon = documentTextOutline;
   protected readonly securityIcon = shieldCheckmarkOutline;
   protected readonly systemIcon = pulseOutline;
   protected readonly logoutIcon = logOutOutline;
@@ -159,6 +228,31 @@ export class AdminShell {
   readonly signingOut = signal(false);
   readonly logoutError = signal('');
 
+  constructor() {
+    // Defensa reactiva: si la sesión expira, se revoca o sufre un corte ambiguo mientras el shell
+    // está activo, abandona de inmediato cualquier ruta privada para limpiar el DOM.
+    effect(() => {
+      const state = this.session.state();
+      const failure = this.session.refreshFailure();
+      const url = this.router.url;
+      if (
+        state === 'unauthenticated' &&
+        !url.startsWith('/iniciar-sesion') &&
+        !url.startsWith('/verificacion-mfa')
+      ) {
+        this.menuOpen.set(false);
+        void this.router.navigateByUrl('/iniciar-sesion', { replaceUrl: true });
+      } else if (
+        state === 'unavailable' &&
+        failure === 'ambiguous' &&
+        !url.startsWith('/servicio-no-disponible')
+      ) {
+        this.menuOpen.set(false);
+        void this.router.navigateByUrl('/servicio-no-disponible', { replaceUrl: true });
+      }
+    });
+  }
+
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -168,10 +262,15 @@ export class AdminShell {
     { initialValue: this.router.url },
   );
 
-  readonly activeSection = computed<'inicio' | 'seguridad' | 'sistema'>(() => {
+  readonly activeSection = computed<AdminNavSection>(() => {
     const path = (this.currentUrl().split(/[?#]/)[0] ?? '').toLowerCase();
+    if (path.startsWith('/denuncias')) return 'denuncias';
+    if (path.startsWith('/usuarios')) return 'usuarios';
+    if (path.startsWith('/torneos') || path.startsWith('/partidos')) return 'torneos';
+    if (path.startsWith('/auditoria')) return 'auditoria';
     if (path.startsWith('/seguridad')) return 'seguridad';
     if (path.startsWith('/sistema')) return 'sistema';
+    if (path.startsWith('/notificaciones')) return 'notificaciones';
     return 'inicio';
   });
 

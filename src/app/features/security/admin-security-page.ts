@@ -13,6 +13,7 @@ import {
   terminalOutline,
 } from 'ionicons/icons';
 import { AdminShell } from '../../shared/admin/admin-shell';
+import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanup';
 import { TotpQr } from '../../shared/admin/totp-qr';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 import { TextField } from '../../shared/identity/text-field';
@@ -374,12 +375,28 @@ export class AdminSecurityPage extends AccessiblePage {
     );
   });
 
-  ionViewDidLeave() {
-    // Privacy DOM cleanup: clear sensitive one-time secrets/codes when leaving Seguridad.
+  constructor() {
+    super();
+    bindAdminSessionCleanup(() => this.clearSensitiveState());
+  }
+
+  private clearSensitiveState() {
     this.totpSetup.set(undefined);
     this.revealedCodes.set([]);
     this.pwdModel.set({ currentPassword: '', newPassword: '', confirmPassword: '' });
     this.totpModel.set({ code: '' });
+    this.pwdError.set('');
+    this.pwdMessage.set('');
+    this.totpError.set('');
+    this.totpMessage.set('');
+    this.recoveryError.set('');
+    this.recoveryMessage.set('');
+    this.logoutError.set('');
+  }
+
+  ionViewDidLeave() {
+    // Privacy DOM cleanup: clear sensitive one-time secrets/codes when leaving Seguridad.
+    this.clearSensitiveState();
   }
 
   async openManualReauth() {
