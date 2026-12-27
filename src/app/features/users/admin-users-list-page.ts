@@ -161,7 +161,9 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                         [tone]="accountStatusTone(u.accountStatus)"
                       />
                       @if (u.activeMeasure; as am) {
-                        <p class="admin-field-help">Hasta {{ formatDate(am.expiresAt) }}</p>
+                        <p class="admin-field-help admin-status-meta">
+                          Hasta {{ formatDate(am.expiresAt) }}
+                        </p>
                       }
                     </td>
                     <td class="admin-mono">{{ u.openReportsCount }}</td>

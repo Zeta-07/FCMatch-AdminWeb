@@ -286,8 +286,8 @@ function newIdempotencyKey(): string {
           </article>
         </section>
 
-        <article class="admin-detail-card">
-          <div class="admin-page-head">
+        <article class="admin-detail-card admin-section-gap">
+          <div class="admin-card-head">
             <h2>Moderación de contenido y medidas vinculadas</h2>
             @if (c.status === 'in_review' && c.reportedUser) {
               <ion-button
@@ -320,7 +320,7 @@ function newIdempotencyKey(): string {
                             : 'El contenido cambió después de la denuncia.'
                       }}
                     </p>
-                    @if (scope.disabledReason && !scope.canHide) {
+                    @if (scope.disabledReason && !scope.canHide && !scope.isCurrentlyHidden) {
                       <p class="admin-field-help">{{ scope.disabledReason }}</p>
                     }
                   </div>
@@ -343,6 +343,9 @@ function newIdempotencyKey(): string {
             @if (cm.items.length === 0) {
               <p class="admin-muted">Sin medidas registradas vinculadas a este expediente.</p>
             } @else {
+              <p class="admin-table-scroll-hint" aria-hidden="true">
+                Desliza horizontalmente para ver todas las columnas →
+              </p>
               <div class="admin-table-wrap">
                 <table class="admin-table">
                   <thead>
@@ -375,7 +378,7 @@ function newIdempotencyKey(): string {
                               type="button"
                               fill="outline"
                               size="small"
-                              class="admin-action-btn"
+                              class="admin-action-btn admin-table-action-btn"
                               [disabled]="acting()"
                               (click)="openRestoreDialog(m)"
                             >
@@ -406,7 +409,7 @@ function newIdempotencyKey(): string {
               <ol class="admin-timeline">
                 @for (ev of h.items; track ev.id) {
                   <li>
-                    <div class="admin-page-head">
+                    <div class="admin-card-head">
                       <strong>{{ eventLabel(ev.eventType) }} (v{{ ev.versionAfter }})</strong>
                       <span class="admin-field-help">{{ formatDate(ev.createdAt) }}</span>
                     </div>

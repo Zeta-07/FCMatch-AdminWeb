@@ -147,17 +147,35 @@
 .admin-security-card form,
 .admin-modal-body form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.15rem;
 }
 
-.admin-auth-card form ion-button[type='submit'],
-.admin-security-card form ion-button[type='submit'],
-.admin-modal-body form ion-button[type='submit'] {
+.admin-auth-card form > *,
+.admin-security-card form > *,
+.admin-modal-body form > * {
+  min-width: 0;
+}
+
+.admin-auth-card form ion-button[type='submit']:not([color='danger']),
+.admin-security-card form ion-button[type='submit']:not([color='danger']),
+.admin-modal-body form ion-button[type='submit']:not([color='danger']) {
   min-height: 3.5rem;
   margin: 0;
   --border-radius: var(--arena-radius-control);
   --background: var(--button-background);
   --color: var(--color-on-primary);
+  font-weight: 750;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.admin-modal-body form ion-button[type='submit'][color='danger'] {
+  min-height: 3.5rem;
+  margin: 0;
+  --border-radius: var(--arena-radius-control);
+  --background: var(--danger-solid);
+  --color: var(--color-on-danger);
   font-weight: 750;
   text-transform: none;
   letter-spacing: normal;

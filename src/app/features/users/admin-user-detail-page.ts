@@ -122,11 +122,12 @@ function newIdempotencyKey(): string {
 
         @if (u.activeMeasure; as am) {
           <article
-            class="admin-detail-card admin-measure-banner"
+            class="admin-detail-card admin-measure-banner admin-section-gap"
+            [class.admin-measure-banner-danger]="am.mode === 'full_block'"
             role="region"
             aria-label="Medida vigente"
           >
-            <div class="admin-page-head">
+            <div class="admin-card-head">
               <h2>
                 Medida vigente · <span class="admin-mono">{{ am.measureRef }}</span>
               </h2>
@@ -158,7 +159,12 @@ function newIdempotencyKey(): string {
                 </div>
               }
             </dl>
-            <p class="admin-muted">{{ am.reason }}</p>
+            @if (am.reason) {
+              <div>
+                <p class="admin-field-help">Motivo interno registrado</p>
+                <p class="admin-snapshot-quote">{{ am.reason }}</p>
+              </div>
+            }
           </article>
         }
 
