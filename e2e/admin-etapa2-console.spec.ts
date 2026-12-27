@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+test.use({ locale: 'es-ES' });
+
 const CASE_ID = '11111111-1111-4111-8111-111111111111';
 const USER_ID = '22222222-2222-4222-8222-222222222222';
 const TOURNAMENT_ID = '33333333-3333-4333-8333-333333333333';
@@ -541,4 +543,453 @@ test('Etapa 2: barra lateral Stitch, tablero enlazado, expedientes, solo lectura
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+});
+
+test('Regresiones AUD2-01..AUD2-12: expiración inmediata, draft/applied, página 500 -> cursor natural, fase/jornada deportiva y focus', async ({
+  context,
+  page,
+}) => {
+  const now = new Date().toISOString();
+  const futureSession = new Date(Date.now() + 6 * 3_600_000).toISOString();
+  const futureIdle = new Date(Date.now() + 1_800_000).toISOString();
+  const futureRecent = new Date(Date.now() + 900_000).toISOString();
+  const futureCsrf = new Date(Date.now() + 3_600_000).toISOString();
+  const sessionView = {
+    admin: {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      displayName: 'Propietario',
+      role: 'platform_owner',
+    },
+    sessionExpiresAt: futureSession,
+    idleExpiresAt: futureIdle,
+    recentAuthExpiresAt: futureRecent,
+    authMethod: 'totp',
+    totpConfigured: true,
+    remainingRecoveryCodes: 10,
+    capabilities: [
+      'admin.session.manage',
+      'admin.security.manage',
+      'admin.system.read',
+      'admin.dashboard.read',
+      'admin.reports.read',
+      'admin.reports.review',
+      'admin.users.read',
+      'admin.tournaments.read',
+      'admin.matches.read',
+      'admin.audit.read',
+      'admin.notifications.read',
+      'admin.notifications.manage',
+    ],
+  };
+
+  let expireNextRefresh = false;
+  let reportsRequestCount = 0;
+  const capturedReportsUrls: string[] = [];
+  let unreadCalls = 0;
+  let failHistoryReload = false;
+
+  await context.route('**/api/v1/admin/auth/csrf', (route) =>
+    route.fulfill({ json: { csrfToken: 'csrf-aud2', csrfExpiresAt: futureCsrf } }),
+  );
+  await context.route('**/api/v1/admin/auth/refresh', (route) => {
+    if (expireNextRefresh) {
+      return route.fulfill({
+        status: 401,
+        json: {
+          error: {
+            code: 'ADMIN_SESSION_EXPIRED',
+            message: 'La sesión administrativa ha expirado.',
+            details: [],
+          },
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        accessToken: 'jwt-aud2-1',
+        tokenType: 'Bearer',
+        expiresIn: 600,
+        sessionExpiresAt: futureSession,
+        idleExpiresAt: futureIdle,
+        recentAuthExpiresAt: futureRecent,
+        csrfToken: 'csrf-aud2',
+        csrfExpiresAt: futureCsrf,
+      },
+    });
+  });
+  await context.route('**/api/v1/admin/auth/session', (route) =>
+    route.fulfill({ json: sessionView }),
+  );
+  await context.route('**/api/v1/admin/notifications/unread-count', (route) => {
+    unreadCalls += 1;
+    if (expireNextRefresh) {
+      return route.fulfill({
+        status: 401,
+        json: {
+          error: {
+            code: 'ADMIN_SESSION_EXPIRED',
+            message: 'La sesión administrativa ha expirado.',
+            details: [],
+          },
+        },
+      });
+    }
+    return route.fulfill({ json: { unreadCount: 1, latestSeq: 5 } });
+  });
+
+  // D6 + AUD2-07: página 500 -> cursor natural y filtro borrador sin Aplicar
+  await context.route('**/api/v1/admin/reports?**', (route) => {
+    reportsRequestCount += 1;
+    const url = new URL(route.request().url());
+    capturedReportsUrls.push(url.search);
+    const cursor = url.searchParams.get('cursor');
+    if (cursor === 'cursor-after-500') {
+      return route.fulfill({
+        json: {
+          mode: 'cursor',
+          limit: 20,
+          total: null,
+          page: null,
+          totalPages: null,
+          nextCursor: 'cursor-after-501',
+          hasNext: true,
+          items: [
+            {
+              id: CASE_ID,
+              caseRef: 'D-2001',
+              status: 'received',
+              version: 1,
+              projectionSource: 'live',
+              targetType: 'user',
+              category: 'spam_or_other',
+              reportedUser: null,
+              tournamentId: null,
+              tournamentName: null,
+              matchId: null,
+              resolutionOutcome: null,
+              reopenedCount: 0,
+              reportCreatedAt: now,
+              lastTransitionAt: now,
+            },
+          ],
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        mode: 'page',
+        limit: 20,
+        total: 10020,
+        page: 500,
+        totalPages: 501,
+        nextCursor: 'cursor-after-500',
+        hasNext: true,
+        items: [
+          {
+            id: CASE_ID,
+            caseRef: 'D-1999',
+            status: 'received',
+            version: 1,
+            projectionSource: 'live',
+            targetType: 'user',
+            category: 'spam_or_other',
+            reportedUser: null,
+            tournamentId: null,
+            tournamentName: null,
+            matchId: null,
+            resolutionOutcome: null,
+            reopenedCount: 0,
+            reportCreatedAt: now,
+            lastTransitionAt: now,
+          },
+        ],
+      },
+    });
+  });
+
+  await context.route(`**/api/v1/admin/reports/${CASE_ID}`, (route) =>
+    route.fulfill({
+      json: {
+        id: CASE_ID,
+        caseRef: 'D-1999',
+        status: 'received',
+        version: 1,
+        projectionSource: 'live',
+        targetType: 'user',
+        targetId: USER_ID,
+        category: 'spam_or_other',
+        detail: 'Detalle confidencial de prueba para limpieza inmediata.',
+        reporterRef: 'REP-112233445566',
+        reportedUser: null,
+        tournamentId: null,
+        tournamentName: null,
+        matchId: null,
+        reportedSnapshot: {
+          targetType: 'user',
+          contentVersion: 'a'.repeat(64),
+          username: 'UsuarioPrivado',
+          publicNumber: '10009999',
+          leagueName: null,
+          hasAvatarSnapshot: false,
+          tournamentName: null,
+          tournamentDescription: null,
+          tournamentStatus: null,
+          evidenceId: null,
+          evidenceContentType: null,
+          evidenceSize: null,
+          evidenceUploadedAt: null,
+        },
+        currentResource: {
+          exists: true,
+          contentChanged: false,
+          currentSummary: 'UsuarioPrivado',
+          evidenceAvailability: 'not_applicable',
+        },
+        resolutionOutcome: null,
+        resolutionReason: null,
+        reopenedCount: 0,
+        reportCreatedAt: now,
+        lastTransitionAt: now,
+        closedAt: null,
+      },
+    }),
+  );
+
+  await context.route(`**/api/v1/admin/reports/${CASE_ID}/history?**`, (route) => {
+    if (failHistoryReload) {
+      return route.fulfill({
+        status: 503,
+        json: {
+          error: {
+            code: 'SERVICE_UNAVAILABLE',
+            message: 'Temporalmente no disponible',
+            details: [],
+          },
+        },
+      });
+    }
+    return route.fulfill({ json: { limit: 10, nextCursor: null, hasNext: false, items: [] } });
+  });
+
+  await context.route(`**/api/v1/admin/reports/${CASE_ID}/start-review`, (route) => {
+    failHistoryReload = true;
+    return route.fulfill({
+      json: {
+        id: CASE_ID,
+        caseRef: 'D-1999',
+        status: 'in_review',
+        version: 2,
+        projectionSource: 'live',
+        targetType: 'user',
+        targetId: USER_ID,
+        category: 'spam_or_other',
+        detail: 'Detalle confidencial de prueba para limpieza inmediata.',
+        reporterRef: 'REP-112233445566',
+        reportedUser: null,
+        tournamentId: null,
+        tournamentName: null,
+        matchId: null,
+        reportedSnapshot: {
+          targetType: 'user',
+          contentVersion: 'a'.repeat(64),
+          username: 'UsuarioPrivado',
+          publicNumber: '10009999',
+          leagueName: null,
+          hasAvatarSnapshot: false,
+          tournamentName: null,
+          tournamentDescription: null,
+          tournamentStatus: null,
+          evidenceId: null,
+          evidenceContentType: null,
+          evidenceSize: null,
+          evidenceUploadedAt: null,
+        },
+        currentResource: {
+          exists: true,
+          contentChanged: false,
+          currentSummary: 'UsuarioPrivado',
+          evidenceAvailability: 'not_applicable',
+        },
+        resolutionOutcome: null,
+        resolutionReason: null,
+        reopenedCount: 0,
+        reportCreatedAt: now,
+        lastTransitionAt: now,
+        closedAt: null,
+      },
+    });
+  });
+
+  // Torneo de Grupos para AUD2-04 (selector de jornada deshabilitado hasta elegir fase; máx 3 jornadas regular)
+  await context.route(`**/api/v1/admin/tournaments/${TOURNAMENT_ID}`, (route) =>
+    route.fulfill({
+      json: {
+        id: TOURNAMENT_ID,
+        name: 'Copa Grupos Test',
+        description: null,
+        badge: 'trophy',
+        format: 'groups',
+        advanceMode: 'rounds',
+        status: 'in_progress',
+        maxParticipants: 16,
+        activeParticipantsCount: 16,
+        collaboratorsCount: 0,
+        matchesCount: 24,
+        disputedMatchesCount: 0,
+        openReportsCount: 0,
+        organizer: {
+          id: USER_ID,
+          publicId: USER_ID,
+          publicNumber: '10004200',
+          username: 'OrgDemo',
+          avatarUrl: null,
+        },
+        collaborators: [],
+        createdAt: now,
+        updatedAt: now,
+      },
+    }),
+  );
+  await context.route(`**/api/v1/admin/tournaments/${TOURNAMENT_ID}/matches?**`, (route) =>
+    route.fulfill({
+      json: {
+        mode: 'page',
+        limit: 10,
+        total: 1,
+        page: 1,
+        totalPages: 1,
+        nextCursor: null,
+        hasNext: false,
+        items: [
+          {
+            id: MATCH_ID,
+            tournamentId: TOURNAMENT_ID,
+            tournamentName: 'Copa Grupos Test',
+            status: 'pending',
+            leg: 3,
+            phase: 'knockout',
+            roundNumber: 1,
+            groupNumber: null,
+            homeUser: null,
+            awayUser: null,
+            confirmedHomeScore: null,
+            confirmedAwayScore: null,
+            reportedHomeScore: null,
+            reportedAwayScore: null,
+            hasActiveDispute: false,
+            disputeReason: null,
+            confirmedAt: null,
+            createdAt: now,
+          },
+        ],
+      },
+    }),
+  );
+  await context.route(`**/api/v1/admin/tournaments/${TOURNAMENT_ID}/members?**`, (route) =>
+    route.fulfill({
+      json: {
+        mode: 'page',
+        limit: 10,
+        total: 0,
+        page: 1,
+        totalPages: 0,
+        nextCursor: null,
+        hasNext: false,
+        items: [],
+      },
+    }),
+  );
+  await context.route(`**/api/v1/admin/tournaments/${TOURNAMENT_ID}/reports?**`, (route) =>
+    route.fulfill({
+      json: {
+        mode: 'page',
+        limit: 10,
+        total: 0,
+        page: 1,
+        totalPages: 0,
+        nextCursor: null,
+        hasNext: false,
+        items: [],
+      },
+    }),
+  );
+  await context.route(`**/api/v1/admin/matches/${MATCH_ID}`, (route) =>
+    route.fulfill({
+      json: {
+        id: MATCH_ID,
+        tournamentId: TOURNAMENT_ID,
+        tournamentName: 'Copa Grupos Test',
+        tournamentFormat: 'groups',
+        tournamentStatus: 'in_progress',
+        status: 'pending',
+        leg: 3,
+        phase: 'knockout',
+        roundNumber: 1,
+        groupNumber: null,
+        homeUser: null,
+        awayUser: null,
+        confirmedHomeScore: null,
+        confirmedAwayScore: null,
+        reportedHomeScore: null,
+        reportedAwayScore: null,
+        reportedAt: null,
+        hasActiveDispute: false,
+        disputeReason: null,
+        disputeOpenedAt: null,
+        disputeResolvedAt: null,
+        evidenceCount: 0,
+        relatedReportsCount: 0,
+        confirmedAt: null,
+        createdAt: now,
+      },
+    }),
+  );
+
+  // 1) D6 página 500 -> cursor con texto natural (sin "Navegación por cursor") y AUD2-07 draft vs applied
+  await page.goto('/denuncias?page=500');
+  await expect(page.getByText('D-1999')).toBeVisible();
+  // Editar filtro en borrador sin pulsar Aplicar
+  await page.locator('ion-input input').first().fill('D-9999');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByText('D-2001')).toBeVisible();
+  // Verificar que el último request usó cursor sin mezclar el borrador q=D-9999
+  expect(capturedReportsUrls.at(-1)).toContain('cursor=cursor-after-500');
+  expect(capturedReportsUrls.at(-1)).not.toContain('D-9999');
+  // Verificar texto natural sin jerga técnica "Navegación por cursor"
+  await expect(page.getByText(/Mostrando 1 elemento · Hay más resultados/)).toBeVisible();
+  await expect(page.getByText(/Navegación por cursor/i)).toHaveCount(0);
+  expect(reportsRequestCount).toBeGreaterThanOrEqual(2);
+
+  // 2) AUD2-04 y AUD2-12: torneo de Grupos deshabilita jornada con Fase=Todas y muestra Desempate
+  await page.goto(`/torneos/${TOURNAMENT_ID}`);
+  await expect(page.getByText('Copa Grupos Test')).toBeVisible();
+  await expect(
+    page.getByRole('cell', { name: 'Eliminatorias · Ronda 1 · Desempate' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /Jornada, Elige primero una fase/i }),
+  ).toBeDisabled();
+
+  await page.goto(`/torneos/${TOURNAMENT_ID}/partidos/${MATCH_ID}`);
+  await expect(page.getByText(/Eliminatorias · Ronda 1\s*·\s*Desempate/)).toBeVisible();
+
+  // 3) AUD2-05: fallo de recarga de historial tras startReview NO revierte confirmación ni muestra fallo de transición
+  await page.goto(`/denuncias/${CASE_ID}`);
+  await expect(
+    page.getByText('Detalle confidencial de prueba para limpieza inmediata.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Iniciar revisión' }).click();
+  await expect(page.getByText('Expediente pasado a En revisión.')).toBeVisible();
+  await expect(page.getByText(/API no disponible temporalmente/i)).toBeVisible();
+
+  // 4) AUD2-01 + AUD2-06: evento focus dispara refresh pasivo; al expirar sesión (401 ADMIN_SESSION_EXPIRED)
+  //    redirige de inmediato a /iniciar-sesion y limpia los datos privados del DOM.
+  const callsBeforeFocus = unreadCalls;
+  expireNextRefresh = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page).toHaveURL(/\/iniciar-sesion/);
+  expect(unreadCalls).toBeGreaterThan(callsBeforeFocus);
+  await expect(
+    page.getByText('Detalle confidencial de prueba para limpieza inmediata.'),
+  ).toHaveCount(0);
 });

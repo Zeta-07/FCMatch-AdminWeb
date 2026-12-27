@@ -71,6 +71,11 @@ export class AdminPager {
       const end = Math.min(start + this.count() - 1, total);
       return `Página ${currentPage} de ${pages} · Mostrando ${start}–${end} de ${total}`;
     }
-    return `Navegación por cursor · Mostrando ${this.count()} elementos`;
+    const count = this.count();
+    if (count === 0) return 'Sin resultados';
+    const unit = count === 1 ? 'elemento' : 'elementos';
+    return this.hasNext()
+      ? `Mostrando ${count} ${unit} · Hay más resultados`
+      : `Mostrando ${count} ${unit}`;
   });
 }

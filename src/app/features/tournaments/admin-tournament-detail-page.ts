@@ -17,6 +17,7 @@ import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { AdminStatusBadge, type AdminBadgeTone } from '../../shared/admin/admin-status-badge';
 import { AdminAvatar } from '../../shared/admin/admin-avatar';
+import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanup';
 import {
   CASE_CATEGORY_LABELS,
   CASE_STATUS_LABELS,
@@ -24,6 +25,7 @@ import {
   formatLocalDateTime,
   MATCH_STATUS_LABELS,
   MATCH_STATUS_TONES,
+  matchLegLabel,
   matchStageLabel,
   PARTICIPATION_STATUS_LABELS,
   TOURNAMENT_FORMAT_LABELS,
@@ -172,6 +174,10 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           </ion-button>
         </div>
 
+        @if (subError()) {
+          <p class="feedback error" role="alert">{{ subError() }}</p>
+        }
+
         @if (tab() === 'matches' && matches(); as mPage) {
           <fc-admin-filter-shell
             label="Filtros de partidos"
@@ -222,10 +228,14 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                   labelPlacement="stacked"
                   interface="popover"
                   [interfaceOptions]="{ cssClass: 'admin-select-popover' }"
+                  [disabled]="roundFilterDisabled()"
+                  [placeholder]="roundFilterDisabled() ? 'Elige primero una fase' : 'Todas'"
                   [value]="matchRound()"
                   (ionChange)="matchRound.set(($event.detail.value ?? '').toString())"
                 >
-                  <ion-select-option value="">Todas</ion-select-option>
+                  <ion-select-option value="">
+                    {{ roundFilterDisabled() ? 'Elige primero una fase' : 'Todas' }}
+                  </ion-select-option>
                   @for (opt of roundOptions(); track opt.value) {
                     <ion-select-option [value]="opt.value">{{ opt.label }}</ion-select-option>
                   }
@@ -285,6 +295,9 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                       </td>
                       <td>
                         {{ stageLabel(m.phase, m.roundNumber, m.groupNumber, t.format) }}
+                        @if (m.phase === 'knockout') {
+                          · {{ legLabel(m.leg, m.phase) }}
+                        }
                       </td>
                       <td>
                         <fc-admin-status-badge
@@ -320,16 +333,17 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
               </table>
             </div>
             <fc-admin-pager
-              mode="page"
+              [mode]="matchesCursorMode() ? 'cursor' : 'page'"
               [page]="mPage.page"
               [totalPages]="mPage.totalPages"
               [limit]="mPage.limit"
               [total]="mPage.total"
               [count]="mPage.items.length"
+              [hasPrev]="matchesCursorHistory().length > 0"
               [hasNext]="mPage.hasNext"
               [loading]="subLoading()"
-              (prev)="changeMatchesPage(-1)"
-              (next)="changeMatchesPage(1)"
+              (prev)="prevMatchesPage()"
+              (next)="nextMatchesPage()"
             />
           }
         }
@@ -379,16 +393,17 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
               </table>
             </div>
             <fc-admin-pager
-              mode="page"
+              [mode]="membersCursorMode() ? 'cursor' : 'page'"
               [page]="memPage.page"
               [totalPages]="memPage.totalPages"
               [limit]="memPage.limit"
               [total]="memPage.total"
               [count]="memPage.items.length"
+              [hasPrev]="membersCursorHistory().length > 0"
               [hasNext]="memPage.hasNext"
               [loading]="subLoading()"
-              (prev)="changeMembersPage(-1)"
-              (next)="changeMembersPage(1)"
+              (prev)="prevMembersPage()"
+              (next)="nextMembersPage()"
             />
           }
         }
@@ -435,16 +450,17 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
               </table>
             </div>
             <fc-admin-pager
-              mode="page"
+              [mode]="reportsCursorMode() ? 'cursor' : 'page'"
               [page]="rPage.page"
               [totalPages]="rPage.totalPages"
               [limit]="rPage.limit"
               [total]="rPage.total"
               [count]="rPage.items.length"
+              [hasPrev]="reportsCursorHistory().length > 0"
               [hasNext]="rPage.hasNext"
               [loading]="subLoading()"
-              (prev)="changeReportsPage(-1)"
-              (next)="changeReportsPage(1)"
+              (prev)="prevReportsPage()"
+              (next)="nextReportsPage()"
             />
           }
         }
@@ -464,18 +480,40 @@ export class AdminTournamentDetailPage extends AccessiblePage {
   readonly matchStatus = signal('all');
   readonly matchPhase = signal('all');
   readonly matchRound = signal('');
+  private readonly appliedMatchFilters = signal({
+    status: 'all',
+    phase: 'all',
+    round: '',
+  });
   readonly matchesPage = signal(1);
+  readonly matchesCursorMode = signal(false);
+  readonly matchesActiveCursor = signal<string | null>(null);
+  readonly matchesCursorHistory = signal<(string | null)[]>([]);
   readonly membersPage = signal(1);
+  readonly membersCursorMode = signal(false);
+  readonly membersActiveCursor = signal<string | null>(null);
+  readonly membersCursorHistory = signal<(string | null)[]>([]);
   readonly reportsPage = signal(1);
+  readonly reportsCursorMode = signal(false);
+  readonly reportsActiveCursor = signal<string | null>(null);
+  readonly reportsCursorHistory = signal<(string | null)[]>([]);
   readonly loading = signal(false);
   readonly subLoading = signal(false);
   readonly error = signal('');
+  readonly subError = signal('');
 
   private tournamentId = '';
   private loadSeq = 0;
+  private subSeq = 0;
 
   protected readonly formatDate = formatLocalDateTime;
   protected readonly stageLabel = matchStageLabel;
+  protected readonly legLabel = matchLegLabel;
+
+  constructor() {
+    super();
+    bindAdminSessionCleanup(() => this.clearPrivateState());
+  }
 
   readonly activeMatchFiltersCount = computed(() => {
     let n = 0;
@@ -485,24 +523,78 @@ export class AdminTournamentDetailPage extends AccessiblePage {
     return n;
   });
 
+  readonly roundFilterDisabled = computed(() => {
+    const fmt = this.tournament()?.format;
+    return (fmt === 'league' || fmt === 'groups') && this.matchPhase() === 'all';
+  });
+
   readonly roundFilterLabel = computed(() => {
     const fmt = this.tournament()?.format;
     if (fmt === 'knockout' || this.matchPhase() === 'knockout') return 'Ronda';
-    if (fmt === 'league' || fmt === 'groups') return 'Jornada / Ronda';
+    if (fmt === 'league' || fmt === 'groups') return 'Jornada';
     return 'Ronda';
   });
 
   readonly roundOptions = computed(() => {
-    const fmt = this.tournament()?.format;
+    const t = this.tournament();
+    const fmt = t?.format;
     const phase = this.matchPhase();
-    const isKnockout = fmt === 'knockout' || phase === 'knockout';
-    const max = isKnockout ? 6 : fmt === 'groups' ? 4 : 20;
-    const prefix = isKnockout ? 'Ronda' : 'Jornada';
+    if (!fmt) return [];
+    if ((fmt === 'league' || fmt === 'groups') && phase === 'all') return [];
+
+    let max = 0;
+    let prefix = 'Ronda';
+    if (fmt === 'knockout') {
+      max = 6;
+      prefix = 'Ronda';
+    } else if (fmt === 'league') {
+      if (phase === 'knockout') {
+        max = t?.maxParticipants && t.maxParticipants <= 12 ? 2 : 3;
+        prefix = 'Ronda';
+      } else {
+        const cap = t?.maxParticipants ?? 20;
+        max = Math.min(19, cap % 2 === 0 ? cap - 1 : cap);
+        prefix = 'Jornada';
+      }
+    } else if (fmt === 'groups') {
+      if (phase === 'knockout') {
+        max = 4;
+        prefix = 'Ronda';
+      } else {
+        max = 3;
+        prefix = 'Jornada';
+      }
+    }
     return Array.from({ length: max }, (_, idx) => ({
       value: String(idx + 1),
       label: `${prefix} ${idx + 1}`,
     }));
   });
+
+  private clearPrivateState() {
+    this.loadSeq += 1;
+    this.subSeq += 1;
+    this.tournament.set(null);
+    this.matches.set(null);
+    this.members.set(null);
+    this.reports.set(null);
+    this.loading.set(false);
+    this.subLoading.set(false);
+    this.error.set('');
+    this.subError.set('');
+    this.matchesPage.set(1);
+    this.matchesCursorMode.set(false);
+    this.matchesActiveCursor.set(null);
+    this.matchesCursorHistory.set([]);
+    this.membersPage.set(1);
+    this.membersCursorMode.set(false);
+    this.membersActiveCursor.set(null);
+    this.membersCursorHistory.set([]);
+    this.reportsPage.set(1);
+    this.reportsCursorMode.set(false);
+    this.reportsActiveCursor.set(null);
+    this.reportsCursorHistory.set([]);
+  }
 
   override ionViewDidEnter() {
     super.ionViewDidEnter();
@@ -511,18 +603,13 @@ export class AdminTournamentDetailPage extends AccessiblePage {
     this.matchStatus.set('all');
     this.matchPhase.set('all');
     this.matchRound.set('');
-    this.matchesPage.set(1);
-    this.membersPage.set(1);
-    this.reportsPage.set(1);
+    this.appliedMatchFilters.set({ status: 'all', phase: 'all', round: '' });
+    this.clearPrivateState();
     void this.load();
   }
 
   ionViewWillLeave() {
-    this.loadSeq += 1;
-    this.tournament.set(null);
-    this.matches.set(null);
-    this.members.set(null);
-    this.reports.set(null);
+    this.clearPrivateState();
   }
 
   formatLabel(f: string | null) {
@@ -560,65 +647,273 @@ export class AdminTournamentDetailPage extends AccessiblePage {
 
   applyMatchFilters(event: Event) {
     event.preventDefault();
-    this.matchesPage.set(1);
-    void this.loadFilteredMatches(1);
+    const nextFilters = {
+      status: this.matchStatus(),
+      phase: this.matchPhase(),
+      round: this.roundFilterDisabled() ? '' : this.matchRound(),
+    };
+    this.matchRound.set(nextFilters.round);
+    this.appliedMatchFilters.set(nextFilters);
+    void this.fetchMatchesPage({
+      page: 1,
+      cursorMode: false,
+      cursor: null,
+      history: [],
+    });
   }
 
   resetMatchFilters() {
     this.matchStatus.set('all');
     this.matchPhase.set('all');
     this.matchRound.set('');
-    this.matchesPage.set(1);
-    void this.loadFilteredMatches(1);
+    this.appliedMatchFilters.set({ status: 'all', phase: 'all', round: '' });
+    void this.fetchMatchesPage({
+      page: 1,
+      cursorMode: false,
+      cursor: null,
+      history: [],
+    });
   }
 
-  private async loadFilteredMatches(page: number) {
+  private async fetchMatchesPage(target: {
+    page: number;
+    cursorMode: boolean;
+    cursor: string | null;
+    history: (string | null)[];
+  }) {
+    const id = this.tournamentId;
+    if (!id) return;
+    const seq = ++this.subSeq;
+    const rootSeq = this.loadSeq;
+    const f = this.appliedMatchFilters();
     this.subLoading.set(true);
+    this.subError.set('');
     try {
-      const roundNum = Number.parseInt(this.matchRound(), 10);
-      this.matches.set(
-        await this.api.listTournamentMatches(this.tournamentId, {
-          page,
-          limit: 10,
-          status: this.matchStatus(),
-          phase: this.matchPhase(),
-          ...(Number.isInteger(roundNum) && roundNum >= 1 ? { round: roundNum } : {}),
-        }),
-      );
+      const roundNum = Number.parseInt(f.round, 10);
+      const res = await this.api.listTournamentMatches(id, {
+        limit: 10,
+        status: f.status,
+        phase: f.phase,
+        ...(Number.isInteger(roundNum) && roundNum >= 1 ? { round: roundNum } : {}),
+        ...(target.cursorMode && target.cursor ? { cursor: target.cursor } : { page: target.page }),
+      });
+      if (seq !== this.subSeq || rootSeq !== this.loadSeq || id !== this.tournamentId) return;
+      this.matches.set(res);
+      this.matchesPage.set(target.page);
+      this.matchesCursorMode.set(target.cursorMode);
+      this.matchesActiveCursor.set(target.cursor);
+      this.matchesCursorHistory.set(target.history);
+    } catch (err) {
+      if (seq !== this.subSeq || rootSeq !== this.loadSeq || id !== this.tournamentId) return;
+      this.subError.set(adminErrorMessage(err, 'No se pudieron cargar los partidos del torneo.'));
     } finally {
-      this.subLoading.set(false);
+      if (seq === this.subSeq) this.subLoading.set(false);
     }
   }
 
-  async changeMatchesPage(delta: number) {
-    const next = Math.max(1, this.matchesPage() + delta);
-    this.matchesPage.set(next);
-    await this.loadFilteredMatches(next);
-  }
-
-  async changeMembersPage(delta: number) {
-    const next = Math.max(1, this.membersPage() + delta);
-    this.membersPage.set(next);
-    this.subLoading.set(true);
-    try {
-      this.members.set(
-        await this.api.listTournamentMembers(this.tournamentId, { page: next, limit: 10 }),
-      );
-    } finally {
-      this.subLoading.set(false);
+  nextMatchesPage() {
+    const current = this.matches();
+    if (!current?.hasNext || this.subLoading()) return;
+    if (!this.matchesCursorMode() && this.matchesPage() < 500) {
+      void this.fetchMatchesPage({
+        page: this.matchesPage() + 1,
+        cursorMode: false,
+        cursor: null,
+        history: [],
+      });
+      return;
+    }
+    if (current.nextCursor) {
+      void this.fetchMatchesPage({
+        page: this.matchesPage(),
+        cursorMode: true,
+        cursor: current.nextCursor,
+        history: [...this.matchesCursorHistory(), this.matchesActiveCursor()],
+      });
     }
   }
 
-  async changeReportsPage(delta: number) {
-    const next = Math.max(1, this.reportsPage() + delta);
-    this.reportsPage.set(next);
+  prevMatchesPage() {
+    if (this.subLoading()) return;
+    if (this.matchesCursorMode()) {
+      const history = this.matchesCursorHistory();
+      if (history.length === 0) return;
+      const prev = history[history.length - 1] ?? null;
+      const nextHistory = history.slice(0, -1);
+      const exitCursor = prev === null && history.length === 1;
+      void this.fetchMatchesPage({
+        page: this.matchesPage(),
+        cursorMode: !exitCursor,
+        cursor: exitCursor ? null : prev,
+        history: nextHistory,
+      });
+      return;
+    }
+    if (this.matchesPage() > 1) {
+      void this.fetchMatchesPage({
+        page: this.matchesPage() - 1,
+        cursorMode: false,
+        cursor: null,
+        history: [],
+      });
+    }
+  }
+
+  private async fetchMembersPage(target: {
+    page: number;
+    cursorMode: boolean;
+    cursor: string | null;
+    history: (string | null)[];
+  }) {
+    const id = this.tournamentId;
+    if (!id) return;
+    const seq = ++this.subSeq;
+    const rootSeq = this.loadSeq;
     this.subLoading.set(true);
+    this.subError.set('');
     try {
-      this.reports.set(
-        await this.api.listTournamentReports(this.tournamentId, { page: next, limit: 10 }),
-      );
+      const res = await this.api.listTournamentMembers(id, {
+        limit: 10,
+        ...(target.cursorMode && target.cursor ? { cursor: target.cursor } : { page: target.page }),
+      });
+      if (seq !== this.subSeq || rootSeq !== this.loadSeq || id !== this.tournamentId) return;
+      this.members.set(res);
+      this.membersPage.set(target.page);
+      this.membersCursorMode.set(target.cursorMode);
+      this.membersActiveCursor.set(target.cursor);
+      this.membersCursorHistory.set(target.history);
+    } catch (err) {
+      if (seq !== this.subSeq || rootSeq !== this.loadSeq || id !== this.tournamentId) return;
+      this.subError.set(adminErrorMessage(err, 'No se pudieron cargar los miembros del torneo.'));
     } finally {
-      this.subLoading.set(false);
+      if (seq === this.subSeq) this.subLoading.set(false);
+    }
+  }
+
+  nextMembersPage() {
+    const current = this.members();
+    if (!current?.hasNext || this.subLoading()) return;
+    if (!this.membersCursorMode() && this.membersPage() < 500) {
+      void this.fetchMembersPage({
+        page: this.membersPage() + 1,
+        cursorMode: false,
+        cursor: null,
+        history: [],
+      });
+      return;
+    }
+    if (current.nextCursor) {
+      void this.fetchMembersPage({
+        page: this.membersPage(),
+        cursorMode: true,
+        cursor: current.nextCursor,
+        history: [...this.membersCursorHistory(), this.membersActiveCursor()],
+      });
+    }
+  }
+
+  prevMembersPage() {
+    if (this.subLoading()) return;
+    if (this.membersCursorMode()) {
+      const history = this.membersCursorHistory();
+      if (history.length === 0) return;
+      const prev = history[history.length - 1] ?? null;
+      const nextHistory = history.slice(0, -1);
+      const exitCursor = prev === null && history.length === 1;
+      void this.fetchMembersPage({
+        page: this.membersPage(),
+        cursorMode: !exitCursor,
+        cursor: exitCursor ? null : prev,
+        history: nextHistory,
+      });
+      return;
+    }
+    if (this.membersPage() > 1) {
+      void this.fetchMembersPage({
+        page: this.membersPage() - 1,
+        cursorMode: false,
+        cursor: null,
+        history: [],
+      });
+    }
+  }
+
+  private async fetchReportsPage(target: {
+    page: number;
+    cursorMode: boolean;
+    cursor: string | null;
+    history: (string | null)[];
+  }) {
+    const id = this.tournamentId;
+    if (!id) return;
+    const seq = ++this.subSeq;
+    const rootSeq = this.loadSeq;
+    this.subLoading.set(true);
+    this.subError.set('');
+    try {
+      const res = await this.api.listTournamentReports(id, {
+        limit: 10,
+        ...(target.cursorMode && target.cursor ? { cursor: target.cursor } : { page: target.page }),
+      });
+      if (seq !== this.subSeq || rootSeq !== this.loadSeq || id !== this.tournamentId) return;
+      this.reports.set(res);
+      this.reportsPage.set(target.page);
+      this.reportsCursorMode.set(target.cursorMode);
+      this.reportsActiveCursor.set(target.cursor);
+      this.reportsCursorHistory.set(target.history);
+    } catch (err) {
+      if (seq !== this.subSeq || rootSeq !== this.loadSeq || id !== this.tournamentId) return;
+      this.subError.set(adminErrorMessage(err, 'No se pudieron cargar las denuncias del torneo.'));
+    } finally {
+      if (seq === this.subSeq) this.subLoading.set(false);
+    }
+  }
+
+  nextReportsPage() {
+    const current = this.reports();
+    if (!current?.hasNext || this.subLoading()) return;
+    if (!this.reportsCursorMode() && this.reportsPage() < 500) {
+      void this.fetchReportsPage({
+        page: this.reportsPage() + 1,
+        cursorMode: false,
+        cursor: null,
+        history: [],
+      });
+      return;
+    }
+    if (current.nextCursor) {
+      void this.fetchReportsPage({
+        page: this.reportsPage(),
+        cursorMode: true,
+        cursor: current.nextCursor,
+        history: [...this.reportsCursorHistory(), this.reportsActiveCursor()],
+      });
+    }
+  }
+
+  prevReportsPage() {
+    if (this.subLoading()) return;
+    if (this.reportsCursorMode()) {
+      const history = this.reportsCursorHistory();
+      if (history.length === 0) return;
+      const prev = history[history.length - 1] ?? null;
+      const nextHistory = history.slice(0, -1);
+      const exitCursor = prev === null && history.length === 1;
+      void this.fetchReportsPage({
+        page: this.reportsPage(),
+        cursorMode: !exitCursor,
+        cursor: exitCursor ? null : prev,
+        history: nextHistory,
+      });
+      return;
+    }
+    if (this.reportsPage() > 1) {
+      void this.fetchReportsPage({
+        page: this.reportsPage() - 1,
+        cursorMode: false,
+        cursor: null,
+        history: [],
+      });
     }
   }
 

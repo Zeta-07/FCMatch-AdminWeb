@@ -13,6 +13,7 @@ import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { AdminStatusBadge } from '../../shared/admin/admin-status-badge';
 import { AdminAvatar } from '../../shared/admin/admin-avatar';
+import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanup';
 import { formatLocalDateTime } from '../../shared/admin/admin-labels';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 
@@ -206,117 +207,190 @@ export class AdminUsersListPage extends AccessiblePage {
     return n;
   });
 
+  private readonly applied = signal({
+    q: '',
+    accountStatus: 'all',
+    sortBy: 'createdAt',
+  });
+
+  constructor() {
+    super();
+    bindAdminSessionCleanup(() => this.clearPrivateState());
+  }
+
+  private clearPrivateState() {
+    this.loadSeq += 1;
+    this.data.set(null);
+    this.loading.set(false);
+    this.error.set('');
+  }
+
   override ionViewDidEnter() {
     super.ionViewDidEnter();
     const qp = this.route.snapshot.queryParamMap;
-    this.q.set(qp.get('q') ?? '');
-    this.accountStatus.set(qp.get('accountStatus') ?? 'all');
-    this.sortBy.set(qp.get('sortBy') ?? 'createdAt');
+    const safeQ = qp.get('q') ?? '';
+    const rawAccount = qp.get('accountStatus') ?? 'all';
+    const safeAccount = ['all', 'active', 'email_unverified'].includes(rawAccount)
+      ? rawAccount
+      : 'all';
+    const rawSortBy = qp.get('sortBy') ?? 'createdAt';
+    const safeSortBy = ['createdAt', 'username'].includes(rawSortBy) ? rawSortBy : 'createdAt';
+    this.q.set(safeQ);
+    this.accountStatus.set(safeAccount);
+    this.sortBy.set(safeSortBy);
+    this.applied.set({
+      q: safeQ.trim(),
+      accountStatus: safeAccount,
+      sortBy: safeSortBy,
+    });
     const p = Number.parseInt(qp.get('page') ?? '1', 10);
-    this.page.set(Number.isInteger(p) && p >= 1 && p <= 500 ? p : 1);
-    this.cursorMode.set(false);
-    this.activeCursor.set(null);
-    this.cursorHistory.set([]);
-    void this.load();
+    const safePage = Number.isInteger(p) && p >= 1 && p <= 500 ? p : 1;
+    this.clearPrivateState();
+    void this.load({
+      page: safePage,
+      cursorMode: false,
+      activeCursor: null,
+      cursorHistory: [],
+      syncUrl: false,
+    });
   }
 
   ionViewWillLeave() {
-    this.loadSeq += 1;
-    this.data.set(null);
-    this.error.set('');
+    this.clearPrivateState();
   }
 
   applyFilters(event: Event) {
     event.preventDefault();
-    this.page.set(1);
-    this.cursorMode.set(false);
-    this.activeCursor.set(null);
-    this.cursorHistory.set([]);
-    this.syncUrl();
-    void this.load();
+    this.applied.set({
+      q: this.q().trim(),
+      accountStatus: this.accountStatus(),
+      sortBy: this.sortBy(),
+    });
+    void this.load({
+      page: 1,
+      cursorMode: false,
+      activeCursor: null,
+      cursorHistory: [],
+      syncUrl: true,
+    });
   }
 
   resetFilters() {
     this.q.set('');
     this.accountStatus.set('all');
     this.sortBy.set('createdAt');
-    this.page.set(1);
-    this.cursorMode.set(false);
-    this.activeCursor.set(null);
-    this.cursorHistory.set([]);
-    this.syncUrl();
-    void this.load();
+    this.applied.set({ q: '', accountStatus: 'all', sortBy: 'createdAt' });
+    void this.load({
+      page: 1,
+      cursorMode: false,
+      activeCursor: null,
+      cursorHistory: [],
+      syncUrl: true,
+    });
   }
 
   goNext() {
     const current = this.data();
-    if (!current?.hasNext) return;
+    if (!current?.hasNext || this.loading()) return;
     if (!this.cursorMode() && this.page() < 500) {
-      this.page.update((p) => p + 1);
-      this.syncUrl();
-      void this.load();
+      void this.load({
+        page: this.page() + 1,
+        cursorMode: false,
+        activeCursor: null,
+        cursorHistory: [],
+        syncUrl: true,
+      });
       return;
     }
     if (current.nextCursor) {
-      this.cursorHistory.update((h) => [...h, this.activeCursor()]);
-      this.cursorMode.set(true);
-      this.activeCursor.set(current.nextCursor);
-      void this.load();
+      void this.load({
+        page: this.page(),
+        cursorMode: true,
+        activeCursor: current.nextCursor,
+        cursorHistory: [...this.cursorHistory(), this.activeCursor()],
+        syncUrl: false,
+      });
     }
   }
 
   goPrev() {
+    if (this.loading()) return;
     if (this.cursorMode()) {
       const history = this.cursorHistory();
       if (history.length === 0) return;
       const previous = history[history.length - 1] ?? null;
-      this.cursorHistory.set(history.slice(0, -1));
-      if (previous === null && history.length === 1) {
-        this.cursorMode.set(false);
-        this.activeCursor.set(null);
-      } else {
-        this.activeCursor.set(previous);
-      }
-      void this.load();
+      const nextHistory = history.slice(0, -1);
+      const exitCursor = previous === null && history.length === 1;
+      void this.load({
+        page: this.page(),
+        cursorMode: !exitCursor,
+        activeCursor: exitCursor ? null : previous,
+        cursorHistory: nextHistory,
+        syncUrl: false,
+      });
       return;
     }
     if (this.page() > 1) {
-      this.page.update((p) => p - 1);
-      this.syncUrl();
-      void this.load();
+      void this.load({
+        page: this.page() - 1,
+        cursorMode: false,
+        activeCursor: null,
+        cursorHistory: [],
+        syncUrl: true,
+      });
     }
   }
 
-  private syncUrl() {
+  private syncUrl(page: number) {
+    const f = this.applied();
     void this.router.navigate([], {
       relativeTo: this.route,
       replaceUrl: true,
       queryParams: {
-        q: this.q().trim() || null,
-        accountStatus: this.accountStatus() === 'all' ? null : this.accountStatus(),
-        sortBy: this.sortBy() === 'createdAt' ? null : this.sortBy(),
-        page: this.page() > 1 ? this.page() : null,
+        q: f.q || null,
+        accountStatus: f.accountStatus === 'all' ? null : f.accountStatus,
+        sortBy: f.sortBy === 'createdAt' ? null : f.sortBy,
+        page: page > 1 ? page : null,
       },
     });
   }
 
-  async load() {
+  async load(target?: {
+    page: number;
+    cursorMode: boolean;
+    activeCursor: string | null;
+    cursorHistory: (string | null)[];
+    syncUrl: boolean;
+  }) {
+    const state = target ?? {
+      page: this.page(),
+      cursorMode: this.cursorMode(),
+      activeCursor: this.activeCursor(),
+      cursorHistory: this.cursorHistory(),
+      syncUrl: false,
+    };
+    const f = this.applied();
     const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set('');
     try {
       const res = await this.api.listUsers({
         limit: 20,
-        accountStatus: this.accountStatus(),
-        sortBy: this.sortBy(),
-        sortDir: this.sortBy() === 'username' ? 'asc' : 'desc',
-        ...(this.q().trim() ? { q: this.q().trim() } : {}),
-        ...(this.cursorMode() && this.activeCursor()
-          ? { cursor: this.activeCursor()! }
-          : { page: this.page() }),
+        accountStatus: f.accountStatus,
+        sortBy: f.sortBy,
+        sortDir: f.sortBy === 'username' ? 'asc' : 'desc',
+        ...(f.q ? { q: f.q } : {}),
+        ...(state.cursorMode && state.activeCursor
+          ? { cursor: state.activeCursor }
+          : { page: state.page }),
       });
       if (seq !== this.loadSeq) return;
       this.data.set(res);
+      this.page.set(state.page);
+      this.cursorMode.set(state.cursorMode);
+      this.activeCursor.set(state.activeCursor);
+      this.cursorHistory.set(state.cursorHistory);
+      if (state.syncUrl) this.syncUrl(state.page);
     } catch (err) {
       if (seq !== this.loadSeq) return;
       this.error.set(adminErrorMessage(err, 'No se pudo cargar el listado de usuarios.'));

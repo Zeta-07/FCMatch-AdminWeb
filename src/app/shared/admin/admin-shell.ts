@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
@@ -220,6 +227,31 @@ export class AdminShell {
   readonly menuOpen = signal(false);
   readonly signingOut = signal(false);
   readonly logoutError = signal('');
+
+  constructor() {
+    // Defensa reactiva: si la sesión expira, se revoca o sufre un corte ambiguo mientras el shell
+    // está activo, abandona de inmediato cualquier ruta privada para limpiar el DOM.
+    effect(() => {
+      const state = this.session.state();
+      const failure = this.session.refreshFailure();
+      const url = this.router.url;
+      if (
+        state === 'unauthenticated' &&
+        !url.startsWith('/iniciar-sesion') &&
+        !url.startsWith('/verificacion-mfa')
+      ) {
+        this.menuOpen.set(false);
+        void this.router.navigateByUrl('/iniciar-sesion', { replaceUrl: true });
+      } else if (
+        state === 'unavailable' &&
+        failure === 'ambiguous' &&
+        !url.startsWith('/servicio-no-disponible')
+      ) {
+        this.menuOpen.set(false);
+        void this.router.navigateByUrl('/servicio-no-disponible', { replaceUrl: true });
+      }
+    });
+  }
 
   private readonly currentUrl = toSignal(
     this.router.events.pipe(

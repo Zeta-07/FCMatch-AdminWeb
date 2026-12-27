@@ -200,6 +200,17 @@ export function matchStageLabel(
   return '—';
 }
 
+export function matchLegLabel(
+  leg: number | null | undefined,
+  phase: 'regular' | 'knockout' | null | undefined,
+): string {
+  if (!leg || leg < 1) return '—';
+  if (phase === 'regular') return 'Partido único';
+  if (leg === 1) return 'Ida';
+  if (leg === 2) return 'Vuelta';
+  return leg === 3 ? 'Desempate' : `Desempate ${leg - 2}`;
+}
+
 export function formatLocalDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const date = new Date(iso);
@@ -210,5 +221,6 @@ export function formatLocalDateTime(iso: string | null | undefined): string {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    hour12: false,
   }).format(date);
 }

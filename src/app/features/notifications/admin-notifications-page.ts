@@ -17,6 +17,7 @@ import { AdminShell } from '../../shared/admin/admin-shell';
 import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { AdminStatusBadge } from '../../shared/admin/admin-status-badge';
+import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanup';
 import { formatLocalDateTime, NOTIFICATION_TYPE_LABELS } from '../../shared/admin/admin-labels';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 
@@ -200,19 +201,31 @@ export class AdminNotificationsPage extends AccessiblePage {
 
   protected readonly formatDate = formatLocalDateTime;
 
-  override ionViewDidEnter() {
-    super.ionViewDidEnter();
-    this.activeCursor.set(null);
-    this.cursorStack.set([]);
+  constructor() {
+    super();
+    bindAdminSessionCleanup(() => this.clearPrivateState());
+  }
+
+  private clearPrivateState() {
+    this.loadSeq += 1;
+    this.data.set(null);
+    this.loading.set(false);
+    this.acting.set(false);
+    this.error.set('');
     this.feedback.set('');
     this.actionError.set('');
-    void this.load();
+    this.activeCursor.set(null);
+    this.cursorStack.set([]);
+  }
+
+  override ionViewDidEnter() {
+    super.ionViewDidEnter();
+    this.clearPrivateState();
+    void this.load({ activeCursor: null, cursorStack: [] });
   }
 
   ionViewWillLeave() {
-    this.loadSeq += 1;
-    this.data.set(null);
-    this.error.set('');
+    this.clearPrivateState();
   }
 
   typeLabel(type: string) {
@@ -223,9 +236,7 @@ export class AdminNotificationsPage extends AccessiblePage {
     const val = String(event.detail.value ?? 'all');
     if (val === 'all' || val === 'unread' || val === 'read') {
       this.filter.set(val);
-      this.activeCursor.set(null);
-      this.cursorStack.set([]);
-      void this.load();
+      void this.load({ activeCursor: null, cursorStack: [] });
     }
   }
 
@@ -237,38 +248,41 @@ export class AdminNotificationsPage extends AccessiblePage {
       val === 'system_job_failed'
     ) {
       this.typeFilter.set(val);
-      this.activeCursor.set(null);
-      this.cursorStack.set([]);
-      void this.load();
+      void this.load({ activeCursor: null, cursorStack: [] });
     }
   }
 
   goNext() {
     const next = this.data()?.nextCursor;
-    if (!next) return;
-    this.cursorStack.update((s) => [...s, this.activeCursor()]);
-    this.activeCursor.set(next);
-    void this.load();
+    if (!next || this.loading()) return;
+    void this.load({
+      activeCursor: next,
+      cursorStack: [...this.cursorStack(), this.activeCursor()],
+    });
   }
 
   goPrev() {
     const stack = this.cursorStack();
-    if (stack.length === 0) return;
+    if (stack.length === 0 || this.loading()) return;
     const prev = stack[stack.length - 1] ?? null;
-    this.cursorStack.set(stack.slice(0, -1));
-    this.activeCursor.set(prev);
-    void this.load();
+    void this.load({
+      activeCursor: prev,
+      cursorStack: stack.slice(0, -1),
+    });
   }
 
   async markRead(item: AdminNotificationItem) {
     if (this.acting()) return;
+    const rootSeq = this.loadSeq;
     this.acting.set(true);
     this.actionError.set('');
     try {
       const res = await this.api.markNotificationRead(item.id);
+      if (rootSeq !== this.loadSeq) return;
       this.notifications.syncFromServer(res.unreadCount, res.latestSeq);
       await this.load();
     } catch (err) {
+      if (rootSeq !== this.loadSeq) return;
       this.actionError.set(adminErrorMessage(err, 'No se pudo marcar el aviso como leído.'));
     } finally {
       this.acting.set(false);
@@ -278,21 +292,22 @@ export class AdminNotificationsPage extends AccessiblePage {
   async markAllRead() {
     const current = this.data();
     if (!current || this.acting()) return;
+    const rootSeq = this.loadSeq;
     this.acting.set(true);
     this.actionError.set('');
     this.feedback.set('');
     try {
       const res = await this.api.markAllNotificationsRead(current.latestSeq);
+      if (rootSeq !== this.loadSeq) return;
       this.notifications.syncFromServer(res.unreadCount, res.latestSeq);
       this.feedback.set(
         res.unreadCount > 0
           ? `Avisos anteriores marcados como leídos. Quedan ${res.unreadCount} avisos nuevos pendientes.`
           : 'Todos los avisos mostrados quedaron marcados como leídos.',
       );
-      this.activeCursor.set(null);
-      this.cursorStack.set([]);
-      await this.load();
+      await this.load({ activeCursor: null, cursorStack: [] });
     } catch (err) {
+      if (rootSeq !== this.loadSeq) return;
       this.actionError.set(adminErrorMessage(err, 'No se pudieron marcar los avisos como leídos.'));
     } finally {
       this.acting.set(false);
@@ -300,30 +315,44 @@ export class AdminNotificationsPage extends AccessiblePage {
   }
 
   async openTarget(item: AdminNotificationItem) {
-    if (!item.readAt) {
-      try {
-        const res = await this.api.markNotificationRead(item.id);
-        this.notifications.syncFromServer(res.unreadCount, res.latestSeq);
-      } catch {
-        // Continuar hacia el destino autorizado incluso si falla la marca previa.
+    if (this.acting()) return;
+    const rootSeq = this.loadSeq;
+    this.acting.set(true);
+    try {
+      if (!item.readAt) {
+        try {
+          const res = await this.api.markNotificationRead(item.id);
+          if (rootSeq !== this.loadSeq) return;
+          this.notifications.syncFromServer(res.unreadCount, res.latestSeq);
+        } catch {
+          // Continuar hacia el destino autorizado si la sesión sigue activa.
+          if (rootSeq !== this.loadSeq) return;
+        }
       }
+      if (rootSeq !== this.loadSeq) return;
+      if (item.target.kind === 'safety_case') {
+        await this.router.navigate(['/denuncias', item.target.id]);
+        return;
+      }
+      if (item.target.kind === 'security') {
+        await this.router.navigate(['/seguridad']);
+        return;
+      }
+      if (item.target.kind === 'system') {
+        await this.router.navigate(['/sistema']);
+        return;
+      }
+      this.actionError.set('El recurso asociado a este aviso no está disponible.');
+    } finally {
+      this.acting.set(false);
     }
-    if (item.target.kind === 'safety_case') {
-      await this.router.navigate(['/denuncias', item.target.id]);
-      return;
-    }
-    if (item.target.kind === 'security') {
-      await this.router.navigate(['/seguridad']);
-      return;
-    }
-    if (item.target.kind === 'system') {
-      await this.router.navigate(['/sistema']);
-      return;
-    }
-    this.actionError.set('El recurso asociado a este aviso no está disponible.');
   }
 
-  async load() {
+  async load(target?: { activeCursor: string | null; cursorStack: (string | null)[] }) {
+    const state = target ?? {
+      activeCursor: this.activeCursor(),
+      cursorStack: this.cursorStack(),
+    };
     const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set('');
@@ -332,10 +361,12 @@ export class AdminNotificationsPage extends AccessiblePage {
         limit: 20,
         filter: this.filter(),
         ...(this.typeFilter() !== 'all' ? { type: this.typeFilter() } : {}),
-        ...(this.activeCursor() ? { cursor: this.activeCursor()! } : {}),
+        ...(state.activeCursor ? { cursor: state.activeCursor } : {}),
       });
       if (seq !== this.loadSeq) return;
       this.data.set(res);
+      this.activeCursor.set(state.activeCursor);
+      this.cursorStack.set(state.cursorStack);
       this.notifications.syncFromServer(res.unreadCount, res.latestSeq);
     } catch (err) {
       if (seq !== this.loadSeq) return;

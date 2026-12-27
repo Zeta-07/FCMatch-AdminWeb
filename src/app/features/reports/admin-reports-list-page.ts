@@ -12,6 +12,7 @@ import { AdminFilterShell } from '../../shared/admin/admin-filter-shell';
 import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { AdminStatusBadge, type AdminBadgeTone } from '../../shared/admin/admin-status-badge';
+import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanup';
 import {
   CASE_CATEGORY_LABELS,
   CASE_STATUS_LABELS,
@@ -260,29 +261,79 @@ export class AdminReportsListPage extends AccessiblePage {
     return n;
   });
 
+  private readonly applied = signal<{
+    q: string;
+    status: string;
+    category: string;
+    age: string;
+    from: string | undefined;
+    sortBy: string;
+  }>({
+    q: '',
+    status: 'all',
+    category: '',
+    age: 'all',
+    from: undefined,
+    sortBy: 'createdAt',
+  });
+
+  constructor() {
+    super();
+    bindAdminSessionCleanup(() => this.clearPrivateState());
+  }
+
+  private clearPrivateState() {
+    this.loadSeq += 1;
+    this.data.set(null);
+    this.loading.set(false);
+    this.error.set('');
+  }
+
   override ionViewDidEnter() {
     super.ionViewDidEnter();
     const qp = this.route.snapshot.queryParamMap;
-    this.q.set(qp.get('q') ?? '');
-    this.status.set(qp.get('status') ?? 'all');
-    this.category.set(qp.get('category') ?? '');
-    const qpAge = qp.get('age') ?? 'all';
-    this.age.set(['all', '24h', '7d', '30d', '90d'].includes(qpAge) ? qpAge : 'all');
-    this.sortBy.set(qp.get('sortBy') ?? 'createdAt');
+    const rawStatus = qp.get('status') ?? 'all';
+    const safeStatus = ['all', 'open', 'received', 'in_review', 'closed'].includes(rawStatus)
+      ? rawStatus
+      : 'all';
+    const rawCategory = qp.get('category') ?? '';
+    const safeCategory = rawCategory in CASE_CATEGORY_LABELS ? rawCategory : '';
+    const rawAge = qp.get('age') ?? 'all';
+    const safeAge = ['all', '24h', '7d', '30d', '90d'].includes(rawAge) ? rawAge : 'all';
+    const rawSortBy = qp.get('sortBy') ?? 'createdAt';
+    const safeSortBy = ['createdAt', 'lastTransitionAt'].includes(rawSortBy)
+      ? rawSortBy
+      : 'createdAt';
+    const safeQ = qp.get('q') ?? '';
+
+    this.q.set(safeQ);
+    this.status.set(safeStatus);
+    this.category.set(safeCategory);
+    this.age.set(safeAge);
+    this.sortBy.set(safeSortBy);
+    this.applied.set({
+      q: safeQ.trim(),
+      status: safeStatus,
+      category: safeCategory,
+      age: safeAge,
+      from: this.ageFromIso(safeAge),
+      sortBy: safeSortBy,
+    });
     const parsedPage = Number.parseInt(qp.get('page') ?? '1', 10);
-    this.page.set(
-      Number.isInteger(parsedPage) && parsedPage >= 1 && parsedPage <= 500 ? parsedPage : 1,
-    );
-    this.cursorMode.set(false);
-    this.activeCursor.set(null);
-    this.cursorHistory.set([]);
-    void this.load();
+    const safePage =
+      Number.isInteger(parsedPage) && parsedPage >= 1 && parsedPage <= 500 ? parsedPage : 1;
+    this.clearPrivateState();
+    void this.load({
+      page: safePage,
+      cursorMode: false,
+      activeCursor: null,
+      cursorHistory: [],
+      syncUrl: false,
+    });
   }
 
   ionViewWillLeave() {
-    this.loadSeq += 1;
-    this.data.set(null);
-    this.error.set('');
+    this.clearPrivateState();
   }
 
   statusLabel(status: string): string {
@@ -303,12 +354,22 @@ export class AdminReportsListPage extends AccessiblePage {
 
   applyFilters(event: Event) {
     event.preventDefault();
-    this.page.set(1);
-    this.cursorMode.set(false);
-    this.activeCursor.set(null);
-    this.cursorHistory.set([]);
-    this.syncUrl();
-    void this.load();
+    const age = this.age();
+    this.applied.set({
+      q: this.q().trim(),
+      status: this.status(),
+      category: this.category(),
+      age,
+      from: this.ageFromIso(age),
+      sortBy: this.sortBy(),
+    });
+    void this.load({
+      page: 1,
+      cursorMode: false,
+      activeCursor: null,
+      cursorHistory: [],
+      syncUrl: true,
+    });
   }
 
   resetFilters() {
@@ -317,69 +378,92 @@ export class AdminReportsListPage extends AccessiblePage {
     this.category.set('');
     this.age.set('all');
     this.sortBy.set('createdAt');
-    this.page.set(1);
-    this.cursorMode.set(false);
-    this.activeCursor.set(null);
-    this.cursorHistory.set([]);
-    this.syncUrl();
-    void this.load();
+    this.applied.set({
+      q: '',
+      status: 'all',
+      category: '',
+      age: 'all',
+      from: undefined,
+      sortBy: 'createdAt',
+    });
+    void this.load({
+      page: 1,
+      cursorMode: false,
+      activeCursor: null,
+      cursorHistory: [],
+      syncUrl: true,
+    });
   }
 
   goNext() {
     const current = this.data();
-    if (!current?.hasNext) return;
+    if (!current?.hasNext || this.loading()) return;
     if (!this.cursorMode() && this.page() < 500) {
-      this.page.update((p) => p + 1);
-      this.syncUrl();
-      void this.load();
+      void this.load({
+        page: this.page() + 1,
+        cursorMode: false,
+        activeCursor: null,
+        cursorHistory: [],
+        syncUrl: true,
+      });
       return;
     }
     if (current.nextCursor) {
-      this.cursorHistory.update((h) => [...h, this.activeCursor()]);
-      this.cursorMode.set(true);
-      this.activeCursor.set(current.nextCursor);
-      void this.load();
+      void this.load({
+        page: this.page(),
+        cursorMode: true,
+        activeCursor: current.nextCursor,
+        cursorHistory: [...this.cursorHistory(), this.activeCursor()],
+        syncUrl: false,
+      });
     }
   }
 
   goPrev() {
+    if (this.loading()) return;
     if (this.cursorMode()) {
       const history = this.cursorHistory();
       if (history.length === 0) return;
       const previous = history[history.length - 1] ?? null;
-      this.cursorHistory.set(history.slice(0, -1));
-      if (previous === null && history.length === 1) {
-        this.cursorMode.set(false);
-        this.activeCursor.set(null);
-      } else {
-        this.activeCursor.set(previous);
-      }
-      void this.load();
+      const nextHistory = history.slice(0, -1);
+      const exitCursor = previous === null && history.length === 1;
+      void this.load({
+        page: this.page(),
+        cursorMode: !exitCursor,
+        activeCursor: exitCursor ? null : previous,
+        cursorHistory: nextHistory,
+        syncUrl: false,
+      });
       return;
     }
     if (this.page() > 1) {
-      this.page.update((p) => p - 1);
-      this.syncUrl();
-      void this.load();
+      void this.load({
+        page: this.page() - 1,
+        cursorMode: false,
+        activeCursor: null,
+        cursorHistory: [],
+        syncUrl: true,
+      });
     }
   }
 
-  private syncUrl() {
+  private syncUrl(page: number) {
+    const f = this.applied();
     void this.router.navigate([], {
       relativeTo: this.route,
       replaceUrl: true,
       queryParams: {
-        q: this.q().trim() || null,
-        status: this.status() === 'all' ? null : this.status(),
-        category: this.category() || null,
-        age: this.age() === 'all' ? null : this.age(),
-        sortBy: this.sortBy() === 'createdAt' ? null : this.sortBy(),
-        page: this.page() > 1 ? this.page() : null,
+        q: f.q || null,
+        status: f.status === 'all' ? null : f.status,
+        category: f.category || null,
+        age: f.age === 'all' ? null : f.age,
+        sortBy: f.sortBy === 'createdAt' ? null : f.sortBy,
+        page: page > 1 ? page : null,
       },
     });
   }
 
-  private ageFromIso(): string | undefined {
+  private ageFromIso(age: string): string | undefined {
     const nowMs = Date.now();
     const map: Record<string, number> = {
       '24h': 24 * 3_600_000,
@@ -387,31 +471,49 @@ export class AdminReportsListPage extends AccessiblePage {
       '30d': 30 * 86_400_000,
       '90d': 90 * 86_400_000,
     };
-    const delta = map[this.age()];
+    const delta = map[age];
     return delta ? new Date(nowMs - delta).toISOString() : undefined;
   }
 
-  async load() {
+  async load(target?: {
+    page: number;
+    cursorMode: boolean;
+    activeCursor: string | null;
+    cursorHistory: (string | null)[];
+    syncUrl: boolean;
+  }) {
+    const state = target ?? {
+      page: this.page(),
+      cursorMode: this.cursorMode(),
+      activeCursor: this.activeCursor(),
+      cursorHistory: this.cursorHistory(),
+      syncUrl: false,
+    };
+    const f = this.applied();
     const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set('');
     try {
-      const from = this.ageFromIso();
       const query: Record<string, string | number | undefined> = {
         limit: 20,
-        status: this.status(),
-        sortBy: this.sortBy(),
+        status: f.status,
+        sortBy: f.sortBy,
         sortDir: 'desc',
-        ...(this.q().trim() ? { q: this.q().trim() } : {}),
-        ...(this.category() ? { category: this.category() } : {}),
-        ...(from ? { from } : {}),
-        ...(this.cursorMode() && this.activeCursor()
-          ? { cursor: this.activeCursor()! }
-          : { page: this.page() }),
+        ...(f.q ? { q: f.q } : {}),
+        ...(f.category ? { category: f.category } : {}),
+        ...(f.from ? { from: f.from } : {}),
+        ...(state.cursorMode && state.activeCursor
+          ? { cursor: state.activeCursor }
+          : { page: state.page }),
       };
       const res = await this.api.listCases(query);
       if (seq !== this.loadSeq) return;
       this.data.set(res);
+      this.page.set(state.page);
+      this.cursorMode.set(state.cursorMode);
+      this.activeCursor.set(state.activeCursor);
+      this.cursorHistory.set(state.cursorHistory);
+      if (state.syncUrl) this.syncUrl(state.page);
     } catch (err) {
       if (seq !== this.loadSeq) return;
       this.error.set(adminErrorMessage(err, 'No se pudo cargar la bandeja de denuncias.'));

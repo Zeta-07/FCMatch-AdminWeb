@@ -6,6 +6,7 @@ import type { AdminSystemStatusResponse } from '../../core/api/types.gen';
 import { ApiStatus } from '../../shared/design/api-status';
 import { AdminShell } from '../../shared/admin/admin-shell';
 import { AdminStatusBadge, type AdminBadgeTone } from '../../shared/admin/admin-status-badge';
+import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanup';
 import {
   formatLocalDateTime,
   JOB_LABELS,
@@ -182,15 +183,26 @@ export class StatusPage extends AccessiblePage {
 
   protected readonly formatDate = formatLocalDateTime;
 
+  constructor() {
+    super();
+    bindAdminSessionCleanup(() => this.clearPrivateState());
+  }
+
+  private clearPrivateState() {
+    this.loadSeq += 1;
+    this.status.set(null);
+    this.loading.set(false);
+    this.error.set('');
+  }
+
   override ionViewDidEnter() {
     super.ionViewDidEnter();
+    this.clearPrivateState();
     void this.load();
   }
 
   ionViewWillLeave() {
-    this.loadSeq += 1;
-    this.status.set(null);
-    this.error.set('');
+    this.clearPrivateState();
   }
 
   serviceLabel(state: string): string {

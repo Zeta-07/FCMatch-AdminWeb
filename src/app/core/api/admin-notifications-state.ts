@@ -3,6 +3,7 @@ import { AdminConsoleApi } from './admin-console-api';
 import { AdminSession } from '../session/admin-session';
 
 const POLL_INTERVAL_MS = 60_000;
+const FOCUS_THROTTLE_MS = 5_000;
 
 @Injectable({ providedIn: 'root' })
 export class AdminNotificationsState {
@@ -16,6 +17,7 @@ export class AdminNotificationsState {
 
   private pollHandle: ReturnType<typeof setInterval> | null = null;
   private requestSeq = 0;
+  private lastFocusRefreshAt = 0;
 
   constructor() {
     const onVisibility = () => {
@@ -27,9 +29,24 @@ export class AdminNotificationsState {
         void this.refreshPassive();
       }
     };
+    const onFocus = () => {
+      if (
+        !this.session.authenticated() ||
+        (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+      ) {
+        return;
+      }
+      const now = Date.now();
+      if (now - this.lastFocusRefreshAt < FOCUS_THROTTLE_MS) return;
+      this.lastFocusRefreshAt = now;
+      void this.refreshPassive();
+    };
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibility);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', onFocus);
     }
 
     effect(() => {
@@ -50,12 +67,18 @@ export class AdminNotificationsState {
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibility);
       }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', onFocus);
+      }
     });
   }
 
   syncFromServer(unreadCount: number, latestSeq: number) {
+    // Invalida cualquier respuesta pasiva previa en vuelo para evitar retrocesos del contador.
+    this.requestSeq += 1;
+    if (latestSeq < this.latestSeq()) return;
     this.unreadCount.set(unreadCount);
-    this.latestSeq.set(Math.max(this.latestSeq(), latestSeq));
+    this.latestSeq.set(latestSeq);
     this.unavailable.set(false);
   }
 

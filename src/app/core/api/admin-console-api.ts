@@ -50,6 +50,7 @@ export class AdminConsoleApi {
     return {
       context: new HttpContext().set(ADMIN_PROTECTED, true),
       withCredentials: true,
+      timeout: 15_000,
       cache: 'no-store' as const,
       params: this.params(query),
       ...(headers ? { headers: new HttpHeaders(headers) } : {}),

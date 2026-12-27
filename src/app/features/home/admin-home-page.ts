@@ -9,6 +9,7 @@ import { AdminSession } from '../../core/session/admin-session';
 import { AdminShell } from '../../shared/admin/admin-shell';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { formatLocalDateTime } from '../../shared/admin/admin-labels';
+import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanup';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 
 @Component({
@@ -164,15 +165,26 @@ export class AdminHomePage extends AccessiblePage {
 
   protected readonly formatDate = formatLocalDateTime;
 
+  constructor() {
+    super();
+    bindAdminSessionCleanup(() => this.clearPrivateState());
+  }
+
+  private clearPrivateState() {
+    this.loadSeq += 1;
+    this.dashboard.set(null);
+    this.loading.set(false);
+    this.error.set('');
+  }
+
   override ionViewDidEnter() {
     super.ionViewDidEnter();
+    this.clearPrivateState();
     void this.load();
   }
 
   ionViewWillLeave() {
-    this.loadSeq += 1;
-    this.dashboard.set(null);
-    this.error.set('');
+    this.clearPrivateState();
   }
 
   async load() {

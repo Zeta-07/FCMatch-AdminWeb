@@ -10,6 +10,7 @@ import { AdminShell } from '../../shared/admin/admin-shell';
 import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { AdminStatusBadge, type AdminBadgeTone } from '../../shared/admin/admin-status-badge';
+import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanup';
 import { AdminAvatar } from '../../shared/admin/admin-avatar';
 import {
   AdminConfirmDialog,
@@ -260,6 +261,9 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
 
         <article class="admin-detail-card">
           <h2>Historial del expediente</h2>
+          @if (historyError()) {
+            <p class="feedback error" role="alert">{{ historyError() }}</p>
+          }
           @if (history(); as h) {
             @if (h.items.length === 0) {
               <p class="admin-muted">Sin movimientos registrados.</p>
@@ -329,6 +333,7 @@ export class AdminReportDetailPage extends AccessiblePage {
   readonly loading = signal(false);
   readonly historyLoading = signal(false);
   readonly error = signal('');
+  readonly historyError = signal('');
   readonly acting = signal(false);
   readonly actionFeedback = signal('');
   readonly actionError = signal('');
@@ -341,24 +346,42 @@ export class AdminReportDetailPage extends AccessiblePage {
 
   private caseId = '';
   private loadSeq = 0;
+  private historySeq = 0;
 
   protected readonly formatDate = formatLocalDateTime;
+
+  constructor() {
+    super();
+    bindAdminSessionCleanup(() => this.clearPrivateState());
+  }
+
+  private clearPrivateState() {
+    this.loadSeq += 1;
+    this.historySeq += 1;
+    this.detail.set(null);
+    this.history.set(null);
+    this.loading.set(false);
+    this.historyLoading.set(false);
+    this.acting.set(false);
+    this.error.set('');
+    this.historyError.set('');
+    this.actionFeedback.set('');
+    this.actionError.set('');
+    this.dialogMode.set(null);
+    this.dialogError.set('');
+    this.historyCursor.set(null);
+    this.historyStack.set([]);
+  }
 
   override ionViewDidEnter() {
     super.ionViewDidEnter();
     this.caseId = this.route.snapshot.paramMap.get('id') ?? '';
-    this.actionFeedback.set('');
-    this.actionError.set('');
-    this.historyCursor.set(null);
-    this.historyStack.set([]);
+    this.clearPrivateState();
     void this.load();
   }
 
   ionViewWillLeave() {
-    this.loadSeq += 1;
-    this.detail.set(null);
-    this.history.set(null);
-    this.dialogMode.set(null);
+    this.clearPrivateState();
   }
 
   statusLabel(status: string): string {
@@ -406,58 +429,79 @@ export class AdminReportDetailPage extends AccessiblePage {
     }
   }
 
-  async loadHistoryPage() {
-    if (!this.caseId) return;
+  async loadHistoryPage(
+    targetCursor: string | null = this.historyCursor(),
+    targetStack: (string | null)[] = this.historyStack(),
+  ): Promise<boolean> {
+    const id = this.caseId;
+    if (!id) return false;
+    const seq = ++this.historySeq;
+    const rootSeq = this.loadSeq;
     this.historyLoading.set(true);
+    this.historyError.set('');
     try {
-      const h = await this.api.listCaseHistory(this.caseId, {
+      const h = await this.api.listCaseHistory(id, {
         limit: 10,
-        ...(this.historyCursor() ? { cursor: this.historyCursor()! } : {}),
+        ...(targetCursor ? { cursor: targetCursor } : {}),
       });
+      if (seq !== this.historySeq || rootSeq !== this.loadSeq || id !== this.caseId) return false;
       this.history.set(h);
+      this.historyCursor.set(targetCursor);
+      this.historyStack.set(targetStack);
+      return true;
+    } catch (err) {
+      if (seq !== this.historySeq || rootSeq !== this.loadSeq || id !== this.caseId) return false;
+      this.historyError.set(
+        adminErrorMessage(err, 'No se pudo actualizar el historial del expediente.'),
+      );
+      return false;
     } finally {
-      this.historyLoading.set(false);
+      if (seq === this.historySeq) this.historyLoading.set(false);
     }
   }
 
   nextHistory() {
     const next = this.history()?.nextCursor;
-    if (!next) return;
-    this.historyStack.update((s) => [...s, this.historyCursor()]);
-    this.historyCursor.set(next);
-    void this.loadHistoryPage();
+    if (!next || this.historyLoading()) return;
+    void this.loadHistoryPage(next, [...this.historyStack(), this.historyCursor()]);
   }
 
   prevHistory() {
     const stack = this.historyStack();
-    if (stack.length === 0) return;
+    if (stack.length === 0 || this.historyLoading()) return;
     const prev = stack[stack.length - 1] ?? null;
-    this.historyStack.set(stack.slice(0, -1));
-    this.historyCursor.set(prev);
-    void this.loadHistoryPage();
+    void this.loadHistoryPage(prev, stack.slice(0, -1));
   }
 
   async startReview() {
     const current = this.detail();
     if (!current || this.acting()) return;
+    const id = current.id;
+    const rootSeq = this.loadSeq;
     this.acting.set(true);
     this.actionError.set('');
     this.actionFeedback.set('');
+    let updated: AdminSafetyCaseDetail;
     try {
-      const updated = await this.api.startCaseReview(current.id, {
+      updated = await this.api.startCaseReview(id, {
         expectedVersion: current.version,
       });
-      this.detail.set(updated);
-      this.actionFeedback.set('Expediente pasado a En revisión.');
-      this.historyCursor.set(null);
-      this.historyStack.set([]);
-      await this.loadHistoryPage();
-      void this.notifications.refreshPassive();
     } catch (err) {
-      this.handleTransitionError(err);
-    } finally {
+      if (rootSeq === this.loadSeq && id === this.caseId) {
+        this.handleTransitionError(err);
+      }
       this.acting.set(false);
+      return;
     }
+    if (rootSeq !== this.loadSeq || id !== this.caseId) {
+      this.acting.set(false);
+      return;
+    }
+    this.detail.set(updated);
+    this.actionFeedback.set('Expediente pasado a En revisión.');
+    this.acting.set(false);
+    await this.loadHistoryPage(null, []);
+    void this.notifications.refreshPassive();
   }
 
   openDialog(mode: 'close' | 'reopen') {
@@ -477,42 +521,53 @@ export class AdminReportDetailPage extends AccessiblePage {
     const current = this.detail();
     const mode = this.dialogMode();
     if (!current || !mode || this.acting()) return;
+    const id = current.id;
+    const rootSeq = this.loadSeq;
     this.acting.set(true);
     this.dialogError.set('');
+    let updated: AdminSafetyCaseDetail;
     try {
-      const updated =
+      updated =
         mode === 'close'
-          ? await this.api.closeCase(current.id, {
+          ? await this.api.closeCase(id, {
               expectedVersion: current.version,
               outcome: result.outcome ?? 'no_action',
               reason: result.reason,
             })
-          : await this.api.reopenCase(current.id, {
+          : await this.api.reopenCase(id, {
               expectedVersion: current.version,
               reason: result.reason,
             });
-      this.detail.set(updated);
-      this.dialogMode.set(null);
-      this.actionFeedback.set(
-        mode === 'close'
-          ? 'Expediente cerrado correctamente.'
-          : 'Expediente reabierto correctamente.',
-      );
-      this.historyCursor.set(null);
-      this.historyStack.set([]);
-      await this.loadHistoryPage();
-      void this.notifications.refreshPassive();
     } catch (err) {
-      const msg = adminErrorMessage(err, 'No se pudo completar la operación sobre el expediente.');
-      this.dialogError.set(msg);
-      if (apiErrorCode(err) === 'CASE_VERSION_CONFLICT') {
-        this.dialogMode.set(null);
-        this.actionError.set(msg);
-        void this.load();
+      if (rootSeq === this.loadSeq && id === this.caseId) {
+        const msg = adminErrorMessage(
+          err,
+          'No se pudo completar la operación sobre el expediente.',
+        );
+        this.dialogError.set(msg);
+        if (apiErrorCode(err) === 'CASE_VERSION_CONFLICT') {
+          this.dialogMode.set(null);
+          this.actionError.set(msg);
+          void this.load();
+        }
       }
-    } finally {
       this.acting.set(false);
+      return;
     }
+    if (rootSeq !== this.loadSeq || id !== this.caseId) {
+      this.acting.set(false);
+      return;
+    }
+    this.detail.set(updated);
+    this.dialogMode.set(null);
+    this.actionFeedback.set(
+      mode === 'close'
+        ? 'Expediente cerrado correctamente.'
+        : 'Expediente reabierto correctamente.',
+    );
+    this.acting.set(false);
+    await this.loadHistoryPage(null, []);
+    void this.notifications.refreshPassive();
   }
 
   private handleTransitionError(err: unknown) {

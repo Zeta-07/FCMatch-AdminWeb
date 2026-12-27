@@ -12,6 +12,7 @@ import { AdminFilterShell } from '../../shared/admin/admin-filter-shell';
 import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { AdminStatusBadge, type AdminBadgeTone } from '../../shared/admin/admin-status-badge';
+import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanup';
 import {
   formatLocalDateTime,
   TOURNAMENT_FORMAT_LABELS,
@@ -231,24 +232,56 @@ export class AdminTournamentsListPage extends AccessiblePage {
     return n;
   });
 
+  private readonly applied = signal({
+    q: '',
+    status: 'all',
+    format: 'all',
+  });
+
+  constructor() {
+    super();
+    bindAdminSessionCleanup(() => this.clearPrivateState());
+  }
+
+  private clearPrivateState() {
+    this.loadSeq += 1;
+    this.data.set(null);
+    this.loading.set(false);
+    this.error.set('');
+  }
+
   override ionViewDidEnter() {
     super.ionViewDidEnter();
     const qp = this.route.snapshot.queryParamMap;
-    this.q.set(qp.get('q') ?? '');
-    this.status.set(qp.get('status') ?? 'all');
-    this.format.set(qp.get('format') ?? 'all');
+    const safeQ = qp.get('q') ?? '';
+    const rawStatus = qp.get('status') ?? 'all';
+    const safeStatus = ['all', 'draft', 'open', 'in_progress', 'finished', 'cancelled'].includes(
+      rawStatus,
+    )
+      ? rawStatus
+      : 'all';
+    const rawFormat = qp.get('format') ?? 'all';
+    const safeFormat = ['all', 'league', 'knockout', 'groups', 'unassigned'].includes(rawFormat)
+      ? rawFormat
+      : 'all';
+    this.q.set(safeQ);
+    this.status.set(safeStatus);
+    this.format.set(safeFormat);
+    this.applied.set({ q: safeQ.trim(), status: safeStatus, format: safeFormat });
     const p = Number.parseInt(qp.get('page') ?? '1', 10);
-    this.page.set(Number.isInteger(p) && p >= 1 && p <= 500 ? p : 1);
-    this.cursorMode.set(false);
-    this.activeCursor.set(null);
-    this.cursorHistory.set([]);
-    void this.load();
+    const safePage = Number.isInteger(p) && p >= 1 && p <= 500 ? p : 1;
+    this.clearPrivateState();
+    void this.load({
+      page: safePage,
+      cursorMode: false,
+      activeCursor: null,
+      cursorHistory: [],
+      syncUrl: false,
+    });
   }
 
   ionViewWillLeave() {
-    this.loadSeq += 1;
-    this.data.set(null);
-    this.error.set('');
+    this.clearPrivateState();
   }
 
   formatLabel(f: string | null) {
@@ -263,96 +296,137 @@ export class AdminTournamentsListPage extends AccessiblePage {
 
   applyFilters(event: Event) {
     event.preventDefault();
-    this.page.set(1);
-    this.cursorMode.set(false);
-    this.activeCursor.set(null);
-    this.cursorHistory.set([]);
-    this.syncUrl();
-    void this.load();
+    this.applied.set({
+      q: this.q().trim(),
+      status: this.status(),
+      format: this.format(),
+    });
+    void this.load({
+      page: 1,
+      cursorMode: false,
+      activeCursor: null,
+      cursorHistory: [],
+      syncUrl: true,
+    });
   }
 
   resetFilters() {
     this.q.set('');
     this.status.set('all');
     this.format.set('all');
-    this.page.set(1);
-    this.cursorMode.set(false);
-    this.activeCursor.set(null);
-    this.cursorHistory.set([]);
-    this.syncUrl();
-    void this.load();
+    this.applied.set({ q: '', status: 'all', format: 'all' });
+    void this.load({
+      page: 1,
+      cursorMode: false,
+      activeCursor: null,
+      cursorHistory: [],
+      syncUrl: true,
+    });
   }
 
   goNext() {
     const current = this.data();
-    if (!current?.hasNext) return;
+    if (!current?.hasNext || this.loading()) return;
     if (!this.cursorMode() && this.page() < 500) {
-      this.page.update((p) => p + 1);
-      this.syncUrl();
-      void this.load();
+      void this.load({
+        page: this.page() + 1,
+        cursorMode: false,
+        activeCursor: null,
+        cursorHistory: [],
+        syncUrl: true,
+      });
       return;
     }
     if (current.nextCursor) {
-      this.cursorHistory.update((h) => [...h, this.activeCursor()]);
-      this.cursorMode.set(true);
-      this.activeCursor.set(current.nextCursor);
-      void this.load();
+      void this.load({
+        page: this.page(),
+        cursorMode: true,
+        activeCursor: current.nextCursor,
+        cursorHistory: [...this.cursorHistory(), this.activeCursor()],
+        syncUrl: false,
+      });
     }
   }
 
   goPrev() {
+    if (this.loading()) return;
     if (this.cursorMode()) {
       const history = this.cursorHistory();
       if (history.length === 0) return;
       const previous = history[history.length - 1] ?? null;
-      this.cursorHistory.set(history.slice(0, -1));
-      if (previous === null && history.length === 1) {
-        this.cursorMode.set(false);
-        this.activeCursor.set(null);
-      } else {
-        this.activeCursor.set(previous);
-      }
-      void this.load();
+      const nextHistory = history.slice(0, -1);
+      const exitCursor = previous === null && history.length === 1;
+      void this.load({
+        page: this.page(),
+        cursorMode: !exitCursor,
+        activeCursor: exitCursor ? null : previous,
+        cursorHistory: nextHistory,
+        syncUrl: false,
+      });
       return;
     }
     if (this.page() > 1) {
-      this.page.update((p) => p - 1);
-      this.syncUrl();
-      void this.load();
+      void this.load({
+        page: this.page() - 1,
+        cursorMode: false,
+        activeCursor: null,
+        cursorHistory: [],
+        syncUrl: true,
+      });
     }
   }
 
-  private syncUrl() {
+  private syncUrl(page: number) {
+    const f = this.applied();
     void this.router.navigate([], {
       relativeTo: this.route,
       replaceUrl: true,
       queryParams: {
-        q: this.q().trim() || null,
-        status: this.status() === 'all' ? null : this.status(),
-        format: this.format() === 'all' ? null : this.format(),
-        page: this.page() > 1 ? this.page() : null,
+        q: f.q || null,
+        status: f.status === 'all' ? null : f.status,
+        format: f.format === 'all' ? null : f.format,
+        page: page > 1 ? page : null,
       },
     });
   }
 
-  async load() {
+  async load(target?: {
+    page: number;
+    cursorMode: boolean;
+    activeCursor: string | null;
+    cursorHistory: (string | null)[];
+    syncUrl: boolean;
+  }) {
+    const state = target ?? {
+      page: this.page(),
+      cursorMode: this.cursorMode(),
+      activeCursor: this.activeCursor(),
+      cursorHistory: this.cursorHistory(),
+      syncUrl: false,
+    };
+    const f = this.applied();
     const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set('');
     try {
       const res = await this.api.listTournaments({
         limit: 20,
-        status: this.status(),
-        format: this.format(),
+        status: f.status,
+        format: f.format,
         sortBy: 'updatedAt',
         sortDir: 'desc',
-        ...(this.q().trim() ? { q: this.q().trim() } : {}),
-        ...(this.cursorMode() && this.activeCursor()
-          ? { cursor: this.activeCursor()! }
-          : { page: this.page() }),
+        ...(f.q ? { q: f.q } : {}),
+        ...(state.cursorMode && state.activeCursor
+          ? { cursor: state.activeCursor }
+          : { page: state.page }),
       });
       if (seq !== this.loadSeq) return;
       this.data.set(res);
+      this.page.set(state.page);
+      this.cursorMode.set(state.cursorMode);
+      this.activeCursor.set(state.activeCursor);
+      this.cursorHistory.set(state.cursorHistory);
+      if (state.syncUrl) this.syncUrl(state.page);
     } catch (err) {
       if (seq !== this.loadSeq) return;
       this.error.set(adminErrorMessage(err, 'No se pudo cargar el listado de torneos.'));

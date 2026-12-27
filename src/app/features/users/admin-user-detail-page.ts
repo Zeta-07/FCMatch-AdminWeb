@@ -12,6 +12,7 @@ import { AdminShell } from '../../shared/admin/admin-shell';
 import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { AdminStatusBadge, type AdminBadgeTone } from '../../shared/admin/admin-status-badge';
+import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanup';
 import { AdminAvatar } from '../../shared/admin/admin-avatar';
 import {
   CASE_CATEGORY_LABELS,
@@ -115,6 +116,10 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           </ion-button>
         </div>
 
+        @if (subError()) {
+          <p class="feedback error" role="alert">{{ subError() }}</p>
+        }
+
         @if (tab() === 'reports') {
           @if (reports(); as rep) {
             @if (rep.items.length === 0) {
@@ -161,16 +166,17 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                 </table>
               </div>
               <fc-admin-pager
-                mode="page"
+                [mode]="reportsCursorMode() ? 'cursor' : 'page'"
                 [page]="rep.page"
                 [totalPages]="rep.totalPages"
                 [limit]="rep.limit"
                 [total]="rep.total"
                 [count]="rep.items.length"
+                [hasPrev]="reportsCursorHistory().length > 0"
                 [hasNext]="rep.hasNext"
                 [loading]="subLoading()"
-                (prev)="changeReportsPage(-1)"
-                (next)="changeReportsPage(1)"
+                (prev)="prevReportsPage()"
+                (next)="nextReportsPage()"
               />
             }
           }
@@ -228,16 +234,17 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                 </table>
               </div>
               <fc-admin-pager
-                mode="page"
+                [mode]="tournamentsCursorMode() ? 'cursor' : 'page'"
                 [page]="tr.page"
                 [totalPages]="tr.totalPages"
                 [limit]="tr.limit"
                 [total]="tr.total"
                 [count]="tr.items.length"
+                [hasPrev]="tournamentsCursorHistory().length > 0"
                 [hasNext]="tr.hasNext"
                 [loading]="subLoading()"
-                (prev)="changeTournamentsPage(-1)"
-                (next)="changeTournamentsPage(1)"
+                (prev)="prevTournamentsPage()"
+                (next)="nextTournamentsPage()"
               />
             }
           }
@@ -255,30 +262,59 @@ export class AdminUserDetailPage extends AccessiblePage {
   readonly tournaments = signal<AdminUserTournamentPage | null>(null);
   readonly tab = signal<'reports' | 'tournaments'>('reports');
   readonly reportsPage = signal(1);
+  readonly reportsCursorMode = signal(false);
+  readonly reportsActiveCursor = signal<string | null>(null);
+  readonly reportsCursorHistory = signal<(string | null)[]>([]);
   readonly tournamentsPage = signal(1);
+  readonly tournamentsCursorMode = signal(false);
+  readonly tournamentsActiveCursor = signal<string | null>(null);
+  readonly tournamentsCursorHistory = signal<(string | null)[]>([]);
   readonly loading = signal(false);
   readonly subLoading = signal(false);
   readonly error = signal('');
+  readonly subError = signal('');
 
   private userId = '';
   private loadSeq = 0;
+  private subSeq = 0;
 
   protected readonly formatDate = formatLocalDateTime;
+
+  constructor() {
+    super();
+    bindAdminSessionCleanup(() => this.clearPrivateState());
+  }
+
+  private clearPrivateState() {
+    this.loadSeq += 1;
+    this.subSeq += 1;
+    this.user.set(null);
+    this.reports.set(null);
+    this.tournaments.set(null);
+    this.loading.set(false);
+    this.subLoading.set(false);
+    this.error.set('');
+    this.subError.set('');
+    this.reportsPage.set(1);
+    this.reportsCursorMode.set(false);
+    this.reportsActiveCursor.set(null);
+    this.reportsCursorHistory.set([]);
+    this.tournamentsPage.set(1);
+    this.tournamentsCursorMode.set(false);
+    this.tournamentsActiveCursor.set(null);
+    this.tournamentsCursorHistory.set([]);
+  }
 
   override ionViewDidEnter() {
     super.ionViewDidEnter();
     this.userId = this.route.snapshot.paramMap.get('id') ?? '';
     this.tab.set('reports');
-    this.reportsPage.set(1);
-    this.tournamentsPage.set(1);
+    this.clearPrivateState();
     void this.load();
   }
 
   ionViewWillLeave() {
-    this.loadSeq += 1;
-    this.user.set(null);
-    this.reports.set(null);
-    this.tournaments.set(null);
+    this.clearPrivateState();
   }
 
   caseStatusLabel(s: string) {
@@ -307,27 +343,161 @@ export class AdminUserDetailPage extends AccessiblePage {
     this.tab.set(next);
   }
 
-  async changeReportsPage(delta: number) {
-    const next = Math.max(1, this.reportsPage() + delta);
-    this.reportsPage.set(next);
+  private async fetchReportsPage(target: {
+    page: number;
+    cursorMode: boolean;
+    cursor: string | null;
+    history: (string | null)[];
+  }) {
+    const id = this.userId;
+    if (!id) return;
+    const seq = ++this.subSeq;
+    const rootSeq = this.loadSeq;
     this.subLoading.set(true);
+    this.subError.set('');
     try {
-      this.reports.set(await this.api.listUserReports(this.userId, { page: next, limit: 10 }));
+      const res = await this.api.listUserReports(id, {
+        limit: 10,
+        ...(target.cursorMode && target.cursor ? { cursor: target.cursor } : { page: target.page }),
+      });
+      if (seq !== this.subSeq || rootSeq !== this.loadSeq || id !== this.userId) return;
+      this.reports.set(res);
+      this.reportsPage.set(target.page);
+      this.reportsCursorMode.set(target.cursorMode);
+      this.reportsActiveCursor.set(target.cursor);
+      this.reportsCursorHistory.set(target.history);
+    } catch (err) {
+      if (seq !== this.subSeq || rootSeq !== this.loadSeq || id !== this.userId) return;
+      this.subError.set(adminErrorMessage(err, 'No se pudo cargar la página de denuncias.'));
     } finally {
-      this.subLoading.set(false);
+      if (seq === this.subSeq) this.subLoading.set(false);
     }
   }
 
-  async changeTournamentsPage(delta: number) {
-    const next = Math.max(1, this.tournamentsPage() + delta);
-    this.tournamentsPage.set(next);
+  nextReportsPage() {
+    const current = this.reports();
+    if (!current?.hasNext || this.subLoading()) return;
+    if (!this.reportsCursorMode() && this.reportsPage() < 500) {
+      void this.fetchReportsPage({
+        page: this.reportsPage() + 1,
+        cursorMode: false,
+        cursor: null,
+        history: [],
+      });
+      return;
+    }
+    if (current.nextCursor) {
+      void this.fetchReportsPage({
+        page: this.reportsPage(),
+        cursorMode: true,
+        cursor: current.nextCursor,
+        history: [...this.reportsCursorHistory(), this.reportsActiveCursor()],
+      });
+    }
+  }
+
+  prevReportsPage() {
+    if (this.subLoading()) return;
+    if (this.reportsCursorMode()) {
+      const history = this.reportsCursorHistory();
+      if (history.length === 0) return;
+      const prev = history[history.length - 1] ?? null;
+      const nextHistory = history.slice(0, -1);
+      const exitCursor = prev === null && history.length === 1;
+      void this.fetchReportsPage({
+        page: this.reportsPage(),
+        cursorMode: !exitCursor,
+        cursor: exitCursor ? null : prev,
+        history: nextHistory,
+      });
+      return;
+    }
+    if (this.reportsPage() > 1) {
+      void this.fetchReportsPage({
+        page: this.reportsPage() - 1,
+        cursorMode: false,
+        cursor: null,
+        history: [],
+      });
+    }
+  }
+
+  private async fetchTournamentsPage(target: {
+    page: number;
+    cursorMode: boolean;
+    cursor: string | null;
+    history: (string | null)[];
+  }) {
+    const id = this.userId;
+    if (!id) return;
+    const seq = ++this.subSeq;
+    const rootSeq = this.loadSeq;
     this.subLoading.set(true);
+    this.subError.set('');
     try {
-      this.tournaments.set(
-        await this.api.listUserTournaments(this.userId, { page: next, limit: 10 }),
-      );
+      const res = await this.api.listUserTournaments(id, {
+        limit: 10,
+        ...(target.cursorMode && target.cursor ? { cursor: target.cursor } : { page: target.page }),
+      });
+      if (seq !== this.subSeq || rootSeq !== this.loadSeq || id !== this.userId) return;
+      this.tournaments.set(res);
+      this.tournamentsPage.set(target.page);
+      this.tournamentsCursorMode.set(target.cursorMode);
+      this.tournamentsActiveCursor.set(target.cursor);
+      this.tournamentsCursorHistory.set(target.history);
+    } catch (err) {
+      if (seq !== this.subSeq || rootSeq !== this.loadSeq || id !== this.userId) return;
+      this.subError.set(adminErrorMessage(err, 'No se pudo cargar la página de torneos.'));
     } finally {
-      this.subLoading.set(false);
+      if (seq === this.subSeq) this.subLoading.set(false);
+    }
+  }
+
+  nextTournamentsPage() {
+    const current = this.tournaments();
+    if (!current?.hasNext || this.subLoading()) return;
+    if (!this.tournamentsCursorMode() && this.tournamentsPage() < 500) {
+      void this.fetchTournamentsPage({
+        page: this.tournamentsPage() + 1,
+        cursorMode: false,
+        cursor: null,
+        history: [],
+      });
+      return;
+    }
+    if (current.nextCursor) {
+      void this.fetchTournamentsPage({
+        page: this.tournamentsPage(),
+        cursorMode: true,
+        cursor: current.nextCursor,
+        history: [...this.tournamentsCursorHistory(), this.tournamentsActiveCursor()],
+      });
+    }
+  }
+
+  prevTournamentsPage() {
+    if (this.subLoading()) return;
+    if (this.tournamentsCursorMode()) {
+      const history = this.tournamentsCursorHistory();
+      if (history.length === 0) return;
+      const prev = history[history.length - 1] ?? null;
+      const nextHistory = history.slice(0, -1);
+      const exitCursor = prev === null && history.length === 1;
+      void this.fetchTournamentsPage({
+        page: this.tournamentsPage(),
+        cursorMode: !exitCursor,
+        cursor: exitCursor ? null : prev,
+        history: nextHistory,
+      });
+      return;
+    }
+    if (this.tournamentsPage() > 1) {
+      void this.fetchTournamentsPage({
+        page: this.tournamentsPage() - 1,
+        cursorMode: false,
+        cursor: null,
+        history: [],
+      });
     }
   }
 

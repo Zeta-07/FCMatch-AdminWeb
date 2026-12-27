@@ -15,6 +15,7 @@ import { AdminFilterShell } from '../../shared/admin/admin-filter-shell';
 import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { AdminStatusBadge, type AdminBadgeTone } from '../../shared/admin/admin-status-badge';
+import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanup';
 import {
   ACTOR_TYPE_LABELS,
   AUDIT_ACTION_LABELS,
@@ -347,18 +348,44 @@ export class AdminAuditPage extends AccessiblePage {
     return n;
   });
 
-  override ionViewDidEnter() {
-    super.ionViewDidEnter();
-    this.activeCursor.set(null);
-    this.cursorStack.set([]);
-    this.selected.set(null);
-    void this.load();
+  private readonly applied = signal({
+    q: '',
+    action: '',
+    resourceType: '',
+    outcome: 'all',
+    fromDate: '',
+    toDate: '',
+  });
+
+  constructor() {
+    super();
+    bindAdminSessionCleanup(() => this.clearPrivateState());
   }
 
-  ionViewWillLeave() {
+  private clearPrivateState() {
     this.loadSeq += 1;
     this.data.set(null);
     this.selected.set(null);
+    this.loading.set(false);
+    this.error.set('');
+  }
+
+  override ionViewDidEnter() {
+    super.ionViewDidEnter();
+    this.applied.set({
+      q: this.q().trim(),
+      action: this.action(),
+      resourceType: this.resourceType(),
+      outcome: this.outcome(),
+      fromDate: this.fromDate(),
+      toDate: this.toDate(),
+    });
+    this.clearPrivateState();
+    void this.load({ activeCursor: null, cursorStack: [] });
+  }
+
+  ionViewWillLeave() {
+    this.clearPrivateState();
   }
 
   actionLabel(a: string) {
@@ -386,10 +413,16 @@ export class AdminAuditPage extends AccessiblePage {
 
   applyFilters(event: Event) {
     event.preventDefault();
-    this.activeCursor.set(null);
-    this.cursorStack.set([]);
+    this.applied.set({
+      q: this.q().trim(),
+      action: this.action(),
+      resourceType: this.resourceType(),
+      outcome: this.outcome(),
+      fromDate: this.fromDate(),
+      toDate: this.toDate(),
+    });
     this.selected.set(null);
-    void this.load();
+    void this.load({ activeCursor: null, cursorStack: [] });
   }
 
   resetFilters() {
@@ -399,39 +432,47 @@ export class AdminAuditPage extends AccessiblePage {
     this.outcome.set('all');
     this.fromDate.set('');
     this.toDate.set('');
-    this.activeCursor.set(null);
-    this.cursorStack.set([]);
+    this.applied.set({
+      q: '',
+      action: '',
+      resourceType: '',
+      outcome: 'all',
+      fromDate: '',
+      toDate: '',
+    });
     this.selected.set(null);
-    void this.load();
+    void this.load({ activeCursor: null, cursorStack: [] });
   }
 
   goNext() {
     const next = this.data()?.nextCursor;
-    if (!next) return;
-    this.cursorStack.update((s) => [...s, this.activeCursor()]);
-    this.activeCursor.set(next);
+    if (!next || this.loading()) return;
     this.selected.set(null);
-    void this.load();
+    void this.load({
+      activeCursor: next,
+      cursorStack: [...this.cursorStack(), this.activeCursor()],
+    });
   }
 
   goPrev() {
     const stack = this.cursorStack();
-    if (stack.length === 0) return;
+    if (stack.length === 0 || this.loading()) return;
     const prev = stack[stack.length - 1] ?? null;
-    this.cursorStack.set(stack.slice(0, -1));
-    this.activeCursor.set(prev);
     this.selected.set(null);
-    void this.load();
+    void this.load({
+      activeCursor: prev,
+      cursorStack: stack.slice(0, -1),
+    });
   }
 
-  private toUtcBounds(): { from?: string; to?: string } {
+  private toUtcBounds(fromDate: string, toDate: string): { from?: string; to?: string } {
     const out: { from?: string; to?: string } = {};
-    if (this.fromDate()) {
-      const start = new Date(`${this.fromDate()}T00:00:00Z`);
+    if (fromDate) {
+      const start = new Date(`${fromDate}T00:00:00Z`);
       if (!Number.isNaN(start.getTime())) out.from = start.toISOString();
     }
-    if (this.toDate()) {
-      const end = new Date(`${this.toDate()}T00:00:00Z`);
+    if (toDate) {
+      const end = new Date(`${toDate}T00:00:00Z`);
       if (!Number.isNaN(end.getTime())) {
         end.setUTCDate(end.getUTCDate() + 1);
         out.to = end.toISOString();
@@ -440,24 +481,31 @@ export class AdminAuditPage extends AccessiblePage {
     return out;
   }
 
-  async load() {
+  async load(target?: { activeCursor: string | null; cursorStack: (string | null)[] }) {
+    const state = target ?? {
+      activeCursor: this.activeCursor(),
+      cursorStack: this.cursorStack(),
+    };
+    const f = this.applied();
     const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set('');
     try {
-      const bounds = this.toUtcBounds();
+      const bounds = this.toUtcBounds(f.fromDate, f.toDate);
       const res = await this.api.listAudit({
         limit: 20,
-        outcome: this.outcome(),
-        ...(this.q().trim() ? { q: this.q().trim() } : {}),
-        ...(this.action() ? { action: this.action() } : {}),
-        ...(this.resourceType() ? { resourceType: this.resourceType() } : {}),
+        outcome: f.outcome,
+        ...(f.q ? { q: f.q } : {}),
+        ...(f.action ? { action: f.action } : {}),
+        ...(f.resourceType ? { resourceType: f.resourceType } : {}),
         ...(bounds.from ? { from: bounds.from } : {}),
         ...(bounds.to ? { to: bounds.to } : {}),
-        ...(this.activeCursor() ? { cursor: this.activeCursor()! } : {}),
+        ...(state.activeCursor ? { cursor: state.activeCursor } : {}),
       });
       if (seq !== this.loadSeq) return;
       this.data.set(res);
+      this.activeCursor.set(state.activeCursor);
+      this.cursorStack.set(state.cursorStack);
     } catch (err) {
       if (seq !== this.loadSeq) return;
       this.error.set(adminErrorMessage(err, 'No se pudo cargar el registro de auditoría.'));

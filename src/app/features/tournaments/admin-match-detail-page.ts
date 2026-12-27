@@ -6,10 +6,13 @@ import type { AdminMatchDetail } from '../../core/api/types.gen';
 import { AdminShell } from '../../shared/admin/admin-shell';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
 import { AdminStatusBadge, type AdminBadgeTone } from '../../shared/admin/admin-status-badge';
+import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanup';
 import {
   formatLocalDateTime,
   MATCH_STATUS_LABELS,
   MATCH_STATUS_TONES,
+  matchLegLabel,
+  matchStageLabel,
   TOURNAMENT_STATUS_LABELS,
 } from '../../shared/admin/admin-labels';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
@@ -39,7 +42,11 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
               {{ m.homeUser?.username || 'Por definir' }} vs
               {{ m.awayUser?.username || 'Por definir' }}
             </h1>
-            <p class="admin-muted">Supervisión deportiva en solo lectura · Partido {{ m.leg }}</p>
+            <p class="admin-muted">
+              Supervisión deportiva en solo lectura ·
+              {{ stageLabel(m.phase, m.roundNumber, m.groupNumber, m.tournamentFormat) }} ·
+              {{ legLabel(m.leg, m.phase) }}
+            </p>
           </div>
           <fc-admin-status-badge
             [label]="matchStatusLabel(m.status)"
@@ -62,6 +69,14 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
               <div>
                 <dt>Estado del torneo</dt>
                 <dd>{{ tournamentStatusLabel(m.tournamentStatus) }}</dd>
+              </div>
+              <div>
+                <dt>Fase y jornada</dt>
+                <dd>{{ stageLabel(m.phase, m.roundNumber, m.groupNumber, m.tournamentFormat) }}</dd>
+              </div>
+              <div>
+                <dt>Instancia del cruce</dt>
+                <dd>{{ legLabel(m.leg, m.phase) }}</dd>
               </div>
               <div>
                 <dt>Marcador confirmado</dt>
@@ -141,16 +156,30 @@ export class AdminMatchDetailPage extends AccessiblePage {
   private loadSeq = 0;
 
   protected readonly formatDate = formatLocalDateTime;
+  protected readonly stageLabel = matchStageLabel;
+  protected readonly legLabel = matchLegLabel;
+
+  constructor() {
+    super();
+    bindAdminSessionCleanup(() => this.clearPrivateState());
+  }
+
+  private clearPrivateState() {
+    this.loadSeq += 1;
+    this.match.set(null);
+    this.loading.set(false);
+    this.error.set('');
+  }
 
   override ionViewDidEnter() {
     super.ionViewDidEnter();
     this.matchId = this.route.snapshot.paramMap.get('matchId') ?? '';
+    this.clearPrivateState();
     void this.load();
   }
 
   ionViewWillLeave() {
-    this.loadSeq += 1;
-    this.match.set(null);
+    this.clearPrivateState();
   }
 
   matchStatusLabel(s: string) {
