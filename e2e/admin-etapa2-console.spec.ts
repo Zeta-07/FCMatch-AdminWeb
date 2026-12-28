@@ -74,6 +74,8 @@ test('Etapa 2: barra lateral Stitch, tablero enlazado, expedientes, solo lectura
           'admin.audit.read',
           'admin.notifications.read',
           'admin.notifications.manage',
+          'admin.users.suspend',
+          'admin.content.moderate',
         ],
       },
     }),
@@ -88,6 +90,9 @@ test('Etapa 2: barra lateral Stitch, tablero enlazado, expedientes, solo lectura
         inProgressTournamentsCount: 4,
         disputedMatchesCount: 1,
         totalUsersCount: 28,
+        activeSuspensionsCount: 0,
+        activeRestrictedUsersCount: 0,
+        activeFullBlockUsersCount: 0,
         unreadNotificationsCount: unreadCount,
         observedAt: now,
       },
@@ -173,6 +178,14 @@ test('Etapa 2: barra lateral Stitch, tablero enlazado, expedientes, solo lectura
     },
     resolutionOutcome,
     resolutionReason,
+    linkedMeasureId: null,
+    linkedMeasureRef: null,
+    linkedMeasuresCount: 0,
+    contentModeration: {
+      supported: true,
+      unsupportedReason: null,
+      hideableScopes: [],
+    },
     closedAt: caseStatus === 'closed' ? now : null,
     reopenedCount,
     reportCreatedAt: now,
@@ -196,6 +209,20 @@ test('Etapa 2: barra lateral Stitch, tablero enlazado, expedientes, solo lectura
   await context.route(`**/api/v1/admin/reports/${CASE_ID}`, (route) =>
     route.fulfill({ json: buildCaseDetail() }),
   );
+  await context.route(`**/api/v1/admin/reports/${CASE_ID}/measures?**`, (route) =>
+    route.fulfill({
+      json: {
+        mode: 'page',
+        limit: 10,
+        total: 0,
+        page: 1,
+        totalPages: 0,
+        nextCursor: null,
+        hasNext: false,
+        items: [],
+      },
+    }),
+  );
   await context.route(`**/api/v1/admin/reports/${CASE_ID}/history?**`, (route) =>
     route.fulfill({
       json: {
@@ -210,6 +237,8 @@ test('Etapa 2: barra lateral Stitch, tablero enlazado, expedientes, solo lectura
             toStatus: 'received',
             versionAfter: 1,
             resolutionOutcome: null,
+            linkedMeasureId: null,
+            linkedMeasureRef: null,
             reason: null,
             actorType: 'system',
             createdAt: now,
@@ -262,6 +291,7 @@ test('Etapa 2: barra lateral Stitch, tablero enlazado, expedientes, solo lectura
             leagueName: 'Liga Sur',
             avatarUrl: null,
             accountStatus: 'active',
+            activeMeasure: null,
             emailVerified: true,
             openReportsCount: 1,
             tournamentsCount: 1,
@@ -306,6 +336,20 @@ test('Etapa 2: barra lateral Stitch, tablero enlazado, expedientes, solo lectura
     }),
   );
   await context.route(`**/api/v1/admin/users/${USER_ID}/tournaments?**`, (route) =>
+    route.fulfill({
+      json: {
+        mode: 'page',
+        limit: 10,
+        total: 0,
+        page: 1,
+        totalPages: 0,
+        nextCursor: null,
+        hasNext: false,
+        items: [],
+      },
+    }),
+  );
+  await context.route(`**/api/v1/admin/users/${USER_ID}/measures?**`, (route) =>
     route.fulfill({
       json: {
         mode: 'page',
@@ -747,10 +791,33 @@ test('Regresiones AUD2-01..AUD2-12: expiración inmediata, draft/applied, págin
         },
         resolutionOutcome: null,
         resolutionReason: null,
+        linkedMeasureId: null,
+        linkedMeasureRef: null,
+        linkedMeasuresCount: 0,
+        contentModeration: {
+          supported: false,
+          unsupportedReason: 'La moderación directa no está disponible para este tipo de denuncia.',
+          hideableScopes: [],
+        },
         reopenedCount: 0,
         reportCreatedAt: now,
         lastTransitionAt: now,
         closedAt: null,
+      },
+    }),
+  );
+
+  await context.route(`**/api/v1/admin/reports/${CASE_ID}/measures?**`, (route) =>
+    route.fulfill({
+      json: {
+        mode: 'page',
+        limit: 10,
+        total: 0,
+        page: 1,
+        totalPages: 0,
+        nextCursor: null,
+        hasNext: false,
+        items: [],
       },
     }),
   );
@@ -812,6 +879,14 @@ test('Regresiones AUD2-01..AUD2-12: expiración inmediata, draft/applied, págin
         },
         resolutionOutcome: null,
         resolutionReason: null,
+        linkedMeasureId: null,
+        linkedMeasureRef: null,
+        linkedMeasuresCount: 0,
+        contentModeration: {
+          supported: false,
+          unsupportedReason: 'La moderación directa no está disponible para este tipo de denuncia.',
+          hideableScopes: [],
+        },
         reopenedCount: 0,
         reportCreatedAt: now,
         lastTransitionAt: now,

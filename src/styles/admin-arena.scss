@@ -147,17 +147,35 @@
 .admin-security-card form,
 .admin-modal-body form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.15rem;
 }
 
-.admin-auth-card form ion-button[type='submit'],
-.admin-security-card form ion-button[type='submit'],
-.admin-modal-body form ion-button[type='submit'] {
+.admin-auth-card form > *,
+.admin-security-card form > *,
+.admin-modal-body form > * {
+  min-width: 0;
+}
+
+.admin-auth-card form ion-button[type='submit']:not([color='danger']),
+.admin-security-card form ion-button[type='submit']:not([color='danger']),
+.admin-modal-body form ion-button[type='submit']:not([color='danger']) {
   min-height: 3.5rem;
   margin: 0;
   --border-radius: var(--arena-radius-control);
   --background: var(--button-background);
   --color: var(--color-on-primary);
+  font-weight: 750;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.admin-modal-body form ion-button[type='submit'][color='danger'] {
+  min-height: 3.5rem;
+  margin: 0;
+  --border-radius: var(--arena-radius-control);
+  --background: var(--danger-solid);
+  --color: var(--color-on-danger);
   font-weight: 750;
   text-transform: none;
   letter-spacing: normal;
@@ -636,6 +654,19 @@ ion-modal.admin-reauth-modal::part(content) {
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.admin-modal-header-compact {
+  align-items: center;
+  padding: 0.85rem 1.15rem;
+}
+
+.admin-modal-header-compact .admin-modal-heading {
+  align-items: center;
+}
+
+.admin-modal-lead {
+  margin: 0 0 0.9rem;
+}
+
 .admin-modal-heading {
   display: flex;
   align-items: flex-start;
@@ -920,7 +951,7 @@ ion-input::part(native) {
   }
 }
 
-@media (max-height: 540px) {
+@media (max-height: 540px), (width <= 26rem) {
   ion-modal.admin-reauth-modal {
     --max-height: calc(100dvh - 1rem);
   }
@@ -930,15 +961,49 @@ ion-input::part(native) {
   }
 
   .admin-modal-header {
-    padding: 0.75rem 1rem 0.65rem;
+    gap: 0.5rem;
+    padding: 0.65rem 0.85rem 0.6rem;
+  }
+
+  .admin-modal-heading {
+    gap: 0.55rem;
+  }
+
+  .admin-modal-icon {
+    width: 1.9rem;
+    height: 1.9rem;
+    font-size: 1rem;
+  }
+
+  .admin-modal-heading h2 {
+    font-size: 1rem;
+    line-height: 1.2;
+  }
+
+  .admin-modal-heading p {
+    margin-top: 0.2rem;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+  }
+
+  .admin-modal-lead {
+    margin-bottom: 0.7rem;
+    font-size: 0.8125rem;
+    line-height: 1.35;
   }
 
   .admin-modal-body {
-    padding: 0.75rem 1rem 0.9rem;
+    padding: 0.7rem 0.85rem 0.85rem;
   }
 
   .admin-modal-body form {
-    gap: 0.85rem;
+    gap: 0.8rem;
+  }
+}
+
+@media (width <= 24rem) {
+  .admin-modal-header .admin-modal-icon {
+    display: none;
   }
 }
 
