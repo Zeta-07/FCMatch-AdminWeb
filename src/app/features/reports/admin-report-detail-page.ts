@@ -1,11 +1,17 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { IonButton } from '@ionic/angular/ion-button';
 import { AdminConsoleApi } from '../../core/api/admin-console-api';
 import { adminErrorMessage } from '../../core/api/admin-auth-api';
 import { AdminNotificationsState } from '../../core/api/admin-notifications-state';
-import { apiErrorCode } from '../../core/session/admin-session';
-import type { AdminSafetyCaseDetail, AdminSafetyCaseHistoryPage } from '../../core/api/types.gen';
+import { AdminSession, apiErrorCode } from '../../core/session/admin-session';
+import type {
+  AdminCaseHideableScope,
+  AdminCaseMeasureItem,
+  AdminCaseMeasurePage,
+  AdminSafetyCaseDetail,
+  AdminSafetyCaseHistoryPage,
+} from '../../core/api/types.gen';
 import { AdminShell } from '../../shared/admin/admin-shell';
 import { AdminPager } from '../../shared/admin/admin-pager';
 import { AdminStatePanel } from '../../shared/admin/admin-state-panel';
@@ -14,8 +20,13 @@ import { bindAdminSessionCleanup } from '../../shared/admin/admin-session-cleanu
 import { AdminAvatar } from '../../shared/admin/admin-avatar';
 import {
   AdminConfirmDialog,
+  type AdminConfirmMeasureOption,
   type AdminConfirmResult,
 } from '../../shared/admin/admin-confirm-dialog';
+import {
+  AdminSuspensionDialog,
+  type AdminSuspensionSubmitPayload,
+} from '../../shared/admin/admin-suspension-dialog';
 import {
   CASE_CATEGORY_LABELS,
   CASE_EVENT_LABELS,
@@ -24,6 +35,8 @@ import {
   CASE_STATUS_TONES,
   CASE_TARGET_LABELS,
   formatLocalDateTime,
+  MEASURE_STATUS_LABELS,
+  MEASURE_STATUS_TONES,
 } from '../../shared/admin/admin-labels';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 
@@ -37,6 +50,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
     AdminStatusBadge,
     AdminAvatar,
     AdminConfirmDialog,
+    AdminSuspensionDialog,
     IonButton,
     RouterLink,
   ],
@@ -134,6 +148,12 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
                 <div>
                   <dt>Resultado de cierre</dt>
                   <dd>{{ outcomeLabel(c.resolutionOutcome) }}</dd>
+                </div>
+              }
+              @if (c.linkedMeasureRef) {
+                <div>
+                  <dt>Medida vinculada al cierre</dt>
+                  <dd class="admin-mono">{{ c.linkedMeasureRef }}</dd>
                 </div>
               }
               @if (c.resolutionReason) {
@@ -259,6 +279,117 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           </article>
         </section>
 
+        <article class="admin-detail-card admin-section-gap">
+          <div class="admin-card-head">
+            <h2>Moderación de contenido y medidas vinculadas</h2>
+            @if (c.status === 'in_review' && c.reportedUser) {
+              <ion-button
+                type="button"
+                fill="outline"
+                size="small"
+                class="admin-action-btn"
+                [disabled]="acting()"
+                (click)="openSuspendDialog()"
+              >
+                Aplicar suspensión al usuario
+              </ion-button>
+            }
+          </div>
+
+          @if (!c.contentModeration.supported && c.contentModeration.unsupportedReason) {
+            <p class="admin-field-help">{{ c.contentModeration.unsupportedReason }}</p>
+          } @else if (c.contentModeration.hideableScopes.length > 0) {
+            <ul class="admin-scope-list">
+              @for (scope of c.contentModeration.hideableScopes; track scope.contentScope) {
+                <li class="admin-scope-row">
+                  <div>
+                    <strong>{{ scope.label }}</strong>
+                    <p class="admin-field-help">
+                      {{
+                        scope.isCurrentlyHidden
+                          ? 'Versión exacta oculta actualmente por moderación.'
+                          : scope.currentFieldMatches
+                            ? 'Coincide con la versión exacta denunciada.'
+                            : 'El contenido cambió después de la denuncia.'
+                      }}
+                    </p>
+                    @if (scope.disabledReason && !scope.canHide && !scope.isCurrentlyHidden) {
+                      <p class="admin-field-help">{{ scope.disabledReason }}</p>
+                    }
+                  </div>
+                  <ion-button
+                    type="button"
+                    size="small"
+                    color="danger"
+                    class="admin-action-btn"
+                    [disabled]="acting() || !scope.canHide"
+                    (click)="openHideDialog(scope)"
+                  >
+                    Ocultar versión denunciada
+                  </ion-button>
+                </li>
+              }
+            </ul>
+          }
+
+          @if (caseMeasures(); as cm) {
+            @if (cm.items.length === 0) {
+              <p class="admin-muted">Sin medidas registradas vinculadas a este expediente.</p>
+            } @else {
+              <p class="admin-table-scroll-hint" aria-hidden="true">
+                Desliza horizontalmente para ver todas las columnas →
+              </p>
+              <div class="admin-table-wrap">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Medida</th>
+                      <th scope="col">Descripción</th>
+                      <th scope="col">Estado</th>
+                      <th scope="col">Fecha</th>
+                      <th scope="col">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (m of cm.items; track m.id) {
+                      <tr>
+                        <td class="admin-mono">{{ m.measureRef }}</td>
+                        <td>
+                          <strong>{{ m.summary }}</strong>
+                          <p class="admin-field-help">{{ m.reason }}</p>
+                        </td>
+                        <td>
+                          <fc-admin-status-badge
+                            [label]="measureStatusLabel(m.status)"
+                            [tone]="measureStatusTone(m.status)"
+                          />
+                        </td>
+                        <td>{{ formatDate(m.linkedAt) }}</td>
+                        <td>
+                          @if (m.canRestore) {
+                            <ion-button
+                              type="button"
+                              fill="outline"
+                              size="small"
+                              class="admin-action-btn admin-table-action-btn"
+                              [disabled]="acting()"
+                              (click)="openRestoreDialog(m)"
+                            >
+                              Restaurar versión
+                            </ion-button>
+                          } @else {
+                            <span class="admin-muted">—</span>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          }
+        </article>
+
         <article class="admin-detail-card">
           <h2>Historial del expediente</h2>
           @if (historyError()) {
@@ -271,13 +402,16 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
               <ol class="admin-timeline">
                 @for (ev of h.items; track ev.id) {
                   <li>
-                    <div class="admin-page-head">
+                    <div class="admin-card-head">
                       <strong>{{ eventLabel(ev.eventType) }} (v{{ ev.versionAfter }})</strong>
                       <span class="admin-field-help">{{ formatDate(ev.createdAt) }}</span>
                     </div>
                     @if (ev.resolutionOutcome) {
                       <p class="admin-field-help">
                         Resultado: {{ outcomeLabel(ev.resolutionOutcome) }}
+                        @if (ev.linkedMeasureRef) {
+                          · Medida <span class="admin-mono">{{ ev.linkedMeasureRef }}</span>
+                        }
                       </p>
                     }
                     @if (ev.reason) {
@@ -305,20 +439,36 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
       @defer (when dialogMode() !== null) {
         <fc-admin-confirm-dialog
           [open]="dialogMode() !== null"
-          [title]="dialogMode() === 'close' ? 'Cerrar expediente' : 'Reabrir expediente'"
-          [description]="
-            dialogMode() === 'close'
-              ? 'Selecciona el resultado y registra el motivo del cierre. Esta decisión quedará en el historial inmutable.'
-              : 'El expediente volverá a En revisión. Registra el motivo de la reapertura.'
-          "
-          [confirmLabel]="dialogMode() === 'close' ? 'Confirmar cierre' : 'Confirmar reapertura'"
+          [title]="dialogTitle()"
+          [description]="dialogDescription()"
+          [confirmLabel]="dialogConfirmLabel()"
+          [confirmColor]="dialogMode() === 'hide' ? 'danger' : 'primary'"
           [requireOutcome]="dialogMode() === 'close'"
+          [availableMeasures]="closeMeasureOptions()"
           [requireReason]="true"
           [busy]="acting()"
           [error]="dialogError()"
           (cancelled)="closeDialog()"
           (confirmed)="submitDialog($event)"
         />
+      }
+
+      @if (detail(); as c) {
+        @if (c.reportedUser; as u) {
+          @defer (when suspendDialogOpen()) {
+            <fc-admin-suspension-dialog
+              [open]="suspendDialogOpen()"
+              [userId]="u.id"
+              [username]="u.username"
+              [caseId]="c.id"
+              [caseRef]="c.caseRef"
+              [busy]="acting()"
+              [error]="dialogError()"
+              (cancelled)="closeSuspendDialog()"
+              (confirmed)="submitCaseSuspend($event)"
+            />
+          }
+        }
       }
     </fc-admin-shell>
   `,
@@ -327,9 +477,11 @@ export class AdminReportDetailPage extends AccessiblePage {
   private readonly api = inject(AdminConsoleApi);
   private readonly route = inject(ActivatedRoute);
   private readonly notifications = inject(AdminNotificationsState);
+  private readonly session = inject(AdminSession);
 
   readonly detail = signal<AdminSafetyCaseDetail | null>(null);
   readonly history = signal<AdminSafetyCaseHistoryPage | null>(null);
+  readonly caseMeasures = signal<AdminCaseMeasurePage | null>(null);
   readonly loading = signal(false);
   readonly historyLoading = signal(false);
   readonly error = signal('');
@@ -338,8 +490,63 @@ export class AdminReportDetailPage extends AccessiblePage {
   readonly actionFeedback = signal('');
   readonly actionError = signal('');
 
-  readonly dialogMode = signal<'close' | 'reopen' | null>(null);
+  readonly dialogMode = signal<'close' | 'reopen' | 'hide' | 'restore' | null>(null);
+  readonly pendingHideScope = signal<AdminCaseHideableScope | null>(null);
+  readonly pendingRestoreMeasure = signal<AdminCaseMeasureItem | null>(null);
+  readonly suspendDialogOpen = signal(false);
   readonly dialogError = signal('');
+
+  readonly closeMeasureOptions = computed<readonly AdminConfirmMeasureOption[]>(() =>
+    (this.caseMeasures()?.items ?? []).map((m) => ({
+      id: m.id,
+      label: `${m.measureRef} · ${m.summary}`,
+    })),
+  );
+
+  readonly dialogTitle = computed(() => {
+    switch (this.dialogMode()) {
+      case 'close':
+        return 'Cerrar expediente';
+      case 'reopen':
+        return 'Reabrir expediente';
+      case 'hide':
+        return `Ocultar ${this.pendingHideScope()?.label ?? 'contenido'}`;
+      case 'restore':
+        return `Restaurar medida ${this.pendingRestoreMeasure()?.measureRef ?? ''}`;
+      default:
+        return '';
+    }
+  });
+
+  readonly dialogDescription = computed(() => {
+    switch (this.dialogMode()) {
+      case 'close':
+        return 'Selecciona el resultado y registra el motivo del cierre. Esta decisión quedará en el historial inmutable.';
+      case 'reopen':
+        return 'El expediente volverá a En revisión. Registra el motivo de la reapertura.';
+      case 'hide':
+        return 'El ocultamiento aplica exclusivamente sobre la versión exacta denunciada sin alterar marcadores ni membresías.';
+      case 'restore':
+        return 'Restaura esta medida si la versión exacta sigue vigente. Si existe otra medida activa sobre la misma versión, permanecerá oculta.';
+      default:
+        return '';
+    }
+  });
+
+  readonly dialogConfirmLabel = computed(() => {
+    switch (this.dialogMode()) {
+      case 'close':
+        return 'Confirmar cierre';
+      case 'reopen':
+        return 'Confirmar reapertura';
+      case 'hide':
+        return 'Confirmar ocultamiento';
+      case 'restore':
+        return 'Confirmar restauración';
+      default:
+        return 'Confirmar';
+    }
+  });
 
   readonly historyCursor = signal<string | null>(null);
   readonly historyStack = signal<(string | null)[]>([]);
@@ -360,6 +567,7 @@ export class AdminReportDetailPage extends AccessiblePage {
     this.historySeq += 1;
     this.detail.set(null);
     this.history.set(null);
+    this.caseMeasures.set(null);
     this.loading.set(false);
     this.historyLoading.set(false);
     this.acting.set(false);
@@ -368,6 +576,9 @@ export class AdminReportDetailPage extends AccessiblePage {
     this.actionFeedback.set('');
     this.actionError.set('');
     this.dialogMode.set(null);
+    this.pendingHideScope.set(null);
+    this.pendingRestoreMeasure.set(null);
+    this.suspendDialogOpen.set(false);
     this.dialogError.set('');
     this.historyCursor.set(null);
     this.historyStack.set([]);
@@ -408,19 +619,29 @@ export class AdminReportDetailPage extends AccessiblePage {
     return CASE_EVENT_LABELS[eventType] ?? eventType;
   }
 
+  measureStatusLabel(status: string): string {
+    return MEASURE_STATUS_LABELS[status] ?? status;
+  }
+
+  measureStatusTone(status: string): AdminBadgeTone {
+    return MEASURE_STATUS_TONES[status] ?? 'neutral';
+  }
+
   async load() {
     if (!this.caseId) return;
     const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set('');
     try {
-      const [detail, history] = await Promise.all([
+      const [detail, history, measures] = await Promise.all([
         this.api.getCase(this.caseId),
         this.api.listCaseHistory(this.caseId, { limit: 10 }),
+        this.api.listCaseMeasures(this.caseId, { page: 1, limit: 50 }),
       ]);
       if (seq !== this.loadSeq) return;
       this.detail.set(detail);
       this.history.set(history);
+      this.caseMeasures.set(measures);
     } catch (err) {
       if (seq !== this.loadSeq) return;
       this.error.set(adminErrorMessage(err, 'No se pudo cargar el expediente solicitado.'));
@@ -508,13 +729,99 @@ export class AdminReportDetailPage extends AccessiblePage {
     this.dialogError.set('');
     this.actionError.set('');
     this.actionFeedback.set('');
+    this.pendingHideScope.set(null);
+    this.pendingRestoreMeasure.set(null);
     this.dialogMode.set(mode);
+  }
+
+  openHideDialog(scope: AdminCaseHideableScope) {
+    this.dialogError.set('');
+    this.actionError.set('');
+    this.actionFeedback.set('');
+    this.pendingHideScope.set(scope);
+    this.pendingRestoreMeasure.set(null);
+    this.dialogMode.set('hide');
+  }
+
+  openRestoreDialog(measure: AdminCaseMeasureItem) {
+    this.dialogError.set('');
+    this.actionError.set('');
+    this.actionFeedback.set('');
+    this.pendingHideScope.set(null);
+    this.pendingRestoreMeasure.set(measure);
+    this.dialogMode.set('restore');
+  }
+
+  openSuspendDialog() {
+    this.dialogError.set('');
+    this.actionError.set('');
+    this.actionFeedback.set('');
+    this.suspendDialogOpen.set(true);
+  }
+
+  closeSuspendDialog() {
+    if (this.acting()) return;
+    this.suspendDialogOpen.set(false);
+    this.dialogError.set('');
   }
 
   closeDialog() {
     if (this.acting()) return;
     this.dialogMode.set(null);
+    this.pendingHideScope.set(null);
+    this.pendingRestoreMeasure.set(null);
     this.dialogError.set('');
+  }
+
+  async submitCaseSuspend(payload: AdminSuspensionSubmitPayload) {
+    const current = this.detail();
+    const user = current?.reportedUser;
+    if (!current || !user || this.acting()) return;
+    this.acting.set(true);
+    this.dialogError.set('');
+    try {
+      const created = await this.api.applyUserSuspension(
+        user.id,
+        {
+          mode: payload.mode,
+          durationPreset: payload.durationPreset,
+          ...(payload.customDurationMinutes !== undefined
+            ? { customDurationMinutes: payload.customDurationMinutes }
+            : {}),
+          reason: payload.reason,
+          caseId: current.id,
+          confirm: true,
+        },
+        payload.idempotencyKey,
+      );
+      this.suspendDialogOpen.set(false);
+      this.actionFeedback.set(
+        `Medida ${created.measureRef} aplicada y vinculada al expediente ${current.caseRef}.`,
+      );
+      await this.load();
+    } catch (err) {
+      if (apiErrorCode(err) === 'ADMIN_REAUTH_REQUIRED') {
+        const ok = await this.session.requestReauthentication(
+          'Confirma tu identidad reciente para aplicar medidas administrativas.',
+        );
+        this.dialogError.set(
+          ok
+            ? 'Identidad confirmada. Pulsa nuevamente el botón para confirmar la medida.'
+            : 'Se requiere confirmación de identidad reciente para aplicar esta medida.',
+        );
+      } else {
+        const msg = adminErrorMessage(err, 'No se pudo aplicar la medida al usuario.');
+        const code = apiErrorCode(err);
+        this.dialogError.set(msg);
+        if (code === 'CASE_STATUS_CONFLICT' || code === 'CASE_VERSION_CONFLICT') {
+          this.suspendDialogOpen.set(false);
+          this.actionError.set(msg);
+          void this.load();
+        }
+      }
+    } finally {
+      this.acting.set(false);
+    }
   }
 
   async submitDialog(result: AdminConfirmResult) {
@@ -525,49 +832,105 @@ export class AdminReportDetailPage extends AccessiblePage {
     const rootSeq = this.loadSeq;
     this.acting.set(true);
     this.dialogError.set('');
-    let updated: AdminSafetyCaseDetail;
     try {
-      updated =
+      if (mode === 'hide') {
+        const scope = this.pendingHideScope();
+        if (!scope) return;
+        const created = await this.api.hideCaseContent(
+          id,
+          {
+            action: 'hide',
+            contentScope: scope.contentScope,
+            expectedContentVersion: scope.reportedFieldVersion,
+            reason: result.reason,
+            confirm: true,
+          },
+          result.idempotencyKey,
+        );
+        if (rootSeq !== this.loadSeq || id !== this.caseId) return;
+        this.dialogMode.set(null);
+        this.pendingHideScope.set(null);
+        this.actionFeedback.set(`Ocultamiento ${created.measureRef} aplicado correctamente.`);
+        await this.load();
+        return;
+      }
+
+      if (mode === 'restore') {
+        const measure = this.pendingRestoreMeasure();
+        if (!measure) return;
+        const restored = await this.api.restoreContentAction(
+          measure.id,
+          { reason: result.reason, confirm: true },
+          result.idempotencyKey,
+        );
+        if (rootSeq !== this.loadSeq || id !== this.caseId) return;
+        this.dialogMode.set(null);
+        this.pendingRestoreMeasure.set(null);
+        this.actionFeedback.set(
+          restored.effectiveVisibility === 'hidden'
+            ? `Medida ${restored.measure.measureRef} restaurada; el contenido sigue oculto por medidas vigentes (${restored.remainingActiveMeasureRefs.join(', ')}).`
+            : `Medida ${restored.measure.measureRef} restaurada correctamente.`,
+        );
+        await this.load();
+        return;
+      }
+
+      const updated =
         mode === 'close'
           ? await this.api.closeCase(id, {
               expectedVersion: current.version,
               outcome: result.outcome ?? 'no_action',
               reason: result.reason,
+              ...(result.linkedMeasureId ? { linkedMeasureId: result.linkedMeasureId } : {}),
             })
           : await this.api.reopenCase(id, {
               expectedVersion: current.version,
               reason: result.reason,
             });
+      if (rootSeq !== this.loadSeq || id !== this.caseId) return;
+      this.detail.set(updated);
+      this.dialogMode.set(null);
+      this.actionFeedback.set(
+        mode === 'close'
+          ? 'Expediente cerrado correctamente.'
+          : 'Expediente reabierto correctamente.',
+      );
+      await this.loadHistoryPage(null, []);
+      void this.notifications.refreshPassive();
     } catch (err) {
       if (rootSeq === this.loadSeq && id === this.caseId) {
-        const msg = adminErrorMessage(
-          err,
-          'No se pudo completar la operación sobre el expediente.',
-        );
-        this.dialogError.set(msg);
-        if (apiErrorCode(err) === 'CASE_VERSION_CONFLICT') {
-          this.dialogMode.set(null);
-          this.actionError.set(msg);
-          void this.load();
+        if (apiErrorCode(err) === 'ADMIN_REAUTH_REQUIRED') {
+          const ok = await this.session.requestReauthentication(
+            'Confirma tu identidad reciente para ejecutar esta acción de moderación.',
+          );
+          this.dialogError.set(
+            ok
+              ? 'Identidad confirmada. Pulsa nuevamente para confirmar la operación.'
+              : 'Se requiere confirmación de identidad reciente para continuar.',
+          );
+        } else {
+          const msg = adminErrorMessage(
+            err,
+            'No se pudo completar la operación sobre el expediente.',
+          );
+          const code = apiErrorCode(err);
+          this.dialogError.set(msg);
+          if (
+            code === 'CASE_VERSION_CONFLICT' ||
+            code === 'CASE_STATUS_CONFLICT' ||
+            code === 'CONTENT_VERSION_CHANGED'
+          ) {
+            this.dialogMode.set(null);
+            this.pendingHideScope.set(null);
+            this.pendingRestoreMeasure.set(null);
+            this.actionError.set(msg);
+            void this.load();
+          }
         }
       }
+    } finally {
       this.acting.set(false);
-      return;
     }
-    if (rootSeq !== this.loadSeq || id !== this.caseId) {
-      this.acting.set(false);
-      return;
-    }
-    this.detail.set(updated);
-    this.dialogMode.set(null);
-    this.actionFeedback.set(
-      mode === 'close'
-        ? 'Expediente cerrado correctamente.'
-        : 'Expediente reabierto correctamente.',
-    );
-    this.acting.set(false);
-    await this.loadHistoryPage(null, []);
-    void this.notifications.refreshPassive();
   }
 
   private handleTransitionError(err: unknown) {

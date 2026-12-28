@@ -4,18 +4,27 @@ import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from './api-base-url';
 import { ADMIN_PROTECTED } from './admin-auth-api';
 import type {
+  AdminAccountMeasureItem,
+  AdminAccountMeasurePage,
+  AdminApplySuspensionRequest,
   AdminAuditEventItem,
   AdminAuditPage,
   AdminCaseCloseRequest,
+  AdminCaseMeasurePage,
   AdminCaseReopenRequest,
   AdminCaseStartReviewRequest,
+  AdminContentModerationItem,
   AdminDashboardResponse,
+  AdminHideContentRequest,
+  AdminLiftSuspensionRequest,
   AdminMarkAllReadResponse,
   AdminMatchDetail,
   AdminMatchPage,
   AdminNotificationReadResponse,
   AdminNotificationsPage,
   AdminNotificationUnreadCountResponse,
+  AdminRestoreContentRequest,
+  AdminRestoreContentResponse,
   AdminSafetyCaseDetail,
   AdminSafetyCaseHistoryPage,
   AdminSafetyCasePage,
@@ -25,6 +34,7 @@ import type {
   AdminTournamentPage,
   AdminUserDetail,
   AdminUserPage,
+  AdminUserSuspensionImpactResponse,
   AdminUserTournamentPage,
 } from './types.gen';
 
@@ -274,6 +284,93 @@ export class AdminConsoleApi {
         `${this.baseUrl}/admin/notifications/read-all`,
         { upToSeq },
         this.options(),
+      ),
+    );
+  }
+
+  listUserMeasures(
+    id: string,
+    query?: Record<string, QueryValue>,
+  ): Promise<AdminAccountMeasurePage> {
+    return firstValueFrom(
+      this.http.get<AdminAccountMeasurePage>(
+        `${this.baseUrl}/admin/users/${encodeURIComponent(id)}/measures`,
+        this.options(query),
+      ),
+    );
+  }
+
+  getUserSuspensionImpact(id: string): Promise<AdminUserSuspensionImpactResponse> {
+    return firstValueFrom(
+      this.http.get<AdminUserSuspensionImpactResponse>(
+        `${this.baseUrl}/admin/users/${encodeURIComponent(id)}/suspension-impact`,
+        this.options(),
+      ),
+    );
+  }
+
+  applyUserSuspension(
+    id: string,
+    body: AdminApplySuspensionRequest,
+    idempotencyKey: string,
+  ): Promise<AdminAccountMeasureItem> {
+    return firstValueFrom(
+      this.http.post<AdminAccountMeasureItem>(
+        `${this.baseUrl}/admin/users/${encodeURIComponent(id)}/suspensions`,
+        body,
+        this.options(undefined, { 'Idempotency-Key': idempotencyKey }),
+      ),
+    );
+  }
+
+  liftUserSuspension(
+    id: string,
+    measureId: string,
+    body: AdminLiftSuspensionRequest,
+    idempotencyKey: string,
+  ): Promise<AdminAccountMeasureItem> {
+    return firstValueFrom(
+      this.http.post<AdminAccountMeasureItem>(
+        `${this.baseUrl}/admin/users/${encodeURIComponent(id)}/suspensions/${encodeURIComponent(measureId)}/lift`,
+        body,
+        this.options(undefined, { 'Idempotency-Key': idempotencyKey }),
+      ),
+    );
+  }
+
+  listCaseMeasures(id: string, query?: Record<string, QueryValue>): Promise<AdminCaseMeasurePage> {
+    return firstValueFrom(
+      this.http.get<AdminCaseMeasurePage>(
+        `${this.baseUrl}/admin/reports/${encodeURIComponent(id)}/measures`,
+        this.options(query),
+      ),
+    );
+  }
+
+  hideCaseContent(
+    id: string,
+    body: AdminHideContentRequest,
+    idempotencyKey: string,
+  ): Promise<AdminContentModerationItem> {
+    return firstValueFrom(
+      this.http.post<AdminContentModerationItem>(
+        `${this.baseUrl}/admin/reports/${encodeURIComponent(id)}/content-actions`,
+        body,
+        this.options(undefined, { 'Idempotency-Key': idempotencyKey }),
+      ),
+    );
+  }
+
+  restoreContentAction(
+    measureId: string,
+    body: AdminRestoreContentRequest,
+    idempotencyKey: string,
+  ): Promise<AdminRestoreContentResponse> {
+    return firstValueFrom(
+      this.http.post<AdminRestoreContentResponse>(
+        `${this.baseUrl}/admin/content-actions/${encodeURIComponent(measureId)}/restore`,
+        body,
+        this.options(undefined, { 'Idempotency-Key': idempotencyKey }),
       ),
     );
   }

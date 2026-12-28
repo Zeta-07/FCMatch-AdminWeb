@@ -57,8 +57,8 @@
 
 .admin-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  gap: 0.85rem;
   margin-bottom: 1.25rem;
 }
 
@@ -523,12 +523,26 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+
+  ion-input,
+  ion-select,
+  ion-textarea {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+  }
 }
 
 .admin-field-help {
   margin: 0;
   font-size: 0.8rem;
   color: var(--text-secondary);
+}
+
+.admin-status-meta {
+  margin-top: 0.3rem;
 }
 
 .admin-muted {
@@ -582,6 +596,26 @@ ion-popover.admin-select-popover {
 
 .admin-modal-body form .admin-modal-actions ion-button[type='submit'] {
   min-height: 2.75rem;
+}
+
+ion-button.ion-color-primary:not([fill='outline']):not([fill='clear']) {
+  --ion-color-primary: var(--button-background);
+  --ion-color-primary-contrast: var(--color-on-primary);
+  --background: var(--button-background);
+  --color: var(--color-on-primary);
+}
+
+ion-button.ion-color-danger:not([fill='outline']):not([fill='clear']) {
+  --ion-color-danger: var(--danger-solid);
+  --ion-color-danger-contrast: var(--color-on-danger);
+  --background: var(--danger-solid);
+  --color: var(--color-on-danger);
+}
+
+ion-button[fill='outline'].ion-color-danger {
+  --ion-color-danger: var(--action-danger);
+  --color: var(--action-danger);
+  --border-color: var(--action-danger);
 }
 
 .admin-chip-btn {
@@ -672,4 +706,92 @@ ion-popover.admin-select-popover {
   .admin-arena-header .admin-header-controls {
     gap: 0.1rem;
   }
+}
+
+.admin-measure-banner {
+  border-color: var(--status-warning);
+  background: color-mix(in srgb, var(--status-warning) 9%, var(--bg-surface));
+}
+
+.admin-measure-banner-danger {
+  border-color: var(--status-danger);
+  background: color-mix(in srgb, var(--status-danger) 10%, var(--bg-surface));
+}
+
+.admin-impact-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 0.85rem 1rem;
+  border-radius: var(--arena-radius-control);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  margin-bottom: 0.25rem;
+}
+
+.admin-impact-info {
+  border-color: var(--color-secondary);
+  background: color-mix(in srgb, var(--color-secondary) 10%, var(--bg-elevated));
+}
+
+.admin-impact-danger {
+  border-color: var(--status-danger);
+  background: color-mix(in srgb, var(--status-danger) 10%, var(--bg-elevated));
+}
+
+.admin-impact-ok {
+  border-color: var(--status-success);
+  background: color-mix(in srgb, var(--status-success) 10%, var(--bg-elevated));
+}
+
+.admin-impact-list {
+  margin: 0.2rem 0 0;
+  padding-inline-start: 1.25rem;
+  font-size: 0.86rem;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.admin-custom-duration-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+
+  ion-input,
+  ion-select {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+  }
+}
+
+@media (width <= 24rem) {
+  .admin-custom-duration-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.admin-scope-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.admin-scope-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--arena-radius-control);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
 }
