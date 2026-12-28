@@ -42,13 +42,6 @@ import {
 } from '../../shared/admin/admin-labels';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 
-function newIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `adm-${crypto.randomUUID()}`;
-  }
-  return `adm-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-}
-
 @Component({
   selector: 'fc-admin-user-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -677,7 +670,7 @@ export class AdminUserDetailPage extends AccessiblePage {
         u.id,
         active.id,
         { reason: result.reason, confirm: true },
-        newIdempotencyKey(),
+        result.idempotencyKey,
       );
       this.liftDialogOpen.set(false);
       this.actionFeedback.set(`Medida ${lifted.measureRef} levantada correctamente.`);

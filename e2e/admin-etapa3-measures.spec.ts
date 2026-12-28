@@ -86,7 +86,8 @@ test('Etapa 3 AdminWeb: KPI suspensiones, flujo de suspensión con impacto/reaut
           'admin.reports.read',
           'admin.reports.review',
           'admin.users.read',
-          'admin.users.suspend',
+          'admin.measures.read',
+          'admin.measures.manage',
           'admin.content.moderate',
           'admin.tournaments.read',
           'admin.matches.read',
@@ -133,6 +134,10 @@ test('Etapa 3 AdminWeb: KPI suspensiones, flujo de suspensión con impacto/reaut
     }),
   );
 
+  let failHideWithVersionChangedOnce = true;
+  let caseDetailLoads = 0;
+
+  const ACTIVE_USER_ID = '33333333-3333-4333-8333-333333333333';
   const buildUserDetail = () => ({
     id: USER_ID,
     publicId: USER_ID,
@@ -149,6 +154,7 @@ test('Etapa 3 AdminWeb: KPI suspensiones, flujo de suspensión con impacto/reaut
             mode: activeSuspension.mode,
             startsAt: activeSuspension.startsAt,
             expiresAt: activeSuspension.expiresAt,
+            reason: activeSuspension.reason,
             primaryCaseId: activeSuspension.primaryCaseId,
             primaryCaseRef: activeSuspension.primaryCaseRef,
           }
@@ -162,20 +168,48 @@ test('Etapa 3 AdminWeb: KPI suspensiones, flujo de suspensión con impacto/reaut
     updatedAt: now,
   });
 
-  await context.route('**/api/v1/admin/users?**', (route) =>
-    route.fulfill({
+  const buildActivePeerUser = () => ({
+    id: ACTIVE_USER_ID,
+    publicId: ACTIVE_USER_ID,
+    publicNumber: '10004201',
+    username: 'JugadorActivoLibre',
+    leagueName: 'Liga Norte',
+    avatarUrl: null,
+    accountStatus: 'active' as const,
+    activeMeasure: null,
+    emailVerified: true,
+    openReportsCount: 0,
+    totalReportsCount: 0,
+    tournamentsCount: 1,
+    organizedTournamentsCount: 0,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  await context.route('**/api/v1/admin/users?**', (route) => {
+    const url = new URL(route.request().url());
+    const statusFilter = url.searchParams.get('accountStatus') ?? 'all';
+    const allUsers = [buildUserDetail(), buildActivePeerUser()];
+    const filtered = allUsers.filter((u) => {
+      if (statusFilter === 'suspended') {
+        return u.accountStatus === 'restricted' || u.accountStatus === 'full_block';
+      }
+      if (statusFilter === 'all') return true;
+      return u.accountStatus === statusFilter;
+    });
+    return route.fulfill({
       json: {
         mode: 'page',
         limit: 20,
-        total: 1,
+        total: filtered.length,
         page: 1,
-        totalPages: 1,
+        totalPages: filtered.length > 0 ? 1 : 0,
         nextCursor: null,
         hasNext: false,
-        items: [buildUserDetail()],
+        items: filtered,
       },
-    }),
-  );
+    });
+  });
   await context.route(`**/api/v1/admin/users/${USER_ID}`, (route) =>
     route.fulfill({ json: buildUserDetail() }),
   );
@@ -360,9 +394,10 @@ test('Etapa 3 AdminWeb: KPI suspensiones, flujo de suspensión con impacto/reaut
     lastTransitionAt: now,
   });
 
-  await context.route(`**/api/v1/admin/reports/${CASE_ID}`, (route) =>
-    route.fulfill({ json: buildCaseDetail() }),
-  );
+  await context.route(`**/api/v1/admin/reports/${CASE_ID}`, (route) => {
+    caseDetailLoads += 1;
+    return route.fulfill({ json: buildCaseDetail() });
+  });
   await context.route(`**/api/v1/admin/reports/${CASE_ID}/history?**`, (route) =>
     route.fulfill({ json: { limit: 10, nextCursor: null, hasNext: false, items: [] } }),
   );
@@ -396,6 +431,19 @@ test('Etapa 3 AdminWeb: KPI suspensiones, flujo de suspensión con impacto/reaut
   await context.route(`**/api/v1/admin/reports/${CASE_ID}/content-actions`, async (route) => {
     const key = route.request().headers()['idempotency-key'] ?? '';
     capturedIdempotencyKeys.push(key);
+    if (failHideWithVersionChangedOnce) {
+      failHideWithVersionChangedOnce = false;
+      return route.fulfill({
+        status: 409,
+        json: {
+          error: {
+            code: 'CONTENT_VERSION_CHANGED',
+            message: 'El contenido cambió después de la denuncia.',
+            details: [],
+          },
+        },
+      });
+    }
     contentHidden = true;
     return route.fulfill({
       status: 201,
@@ -436,12 +484,21 @@ test('Etapa 3 AdminWeb: KPI suspensiones, flujo de suspensión con impacto/reaut
   await expect(suspKpi).toBeVisible();
   await suspKpi.click();
   await expect(page).toHaveURL(/\/usuarios\?accountStatus=suspended/);
+  // AUD3-08: con 0 suspensiones vigentes, el filtro suspended no muestra usuarios activos
+  await expect(page.getByText('JugadorActivoLibre')).toHaveCount(0);
 
-  // 2) Detalle de usuario: aplicar medida, reauth SIN reintento automático y levantamiento
+  // 2) Detalle de usuario: aplicar medida, reauth SIN reintento automático, misma Idempotency-Key (AUD3-04) y levantamiento
   await page.goto(`/usuarios/${USER_ID}`);
   await expect(page.getByRole('heading', { level: 1, name: 'JugadorEtapa3' })).toBeVisible();
   await page.getByRole('button', { name: 'Aplicar medida' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
+  // AUD3-07: verificar cabecera compacta y cero truncamiento de select en 320x640
+  await page.setViewportSize({ width: 320, height: 640 });
+  const headerHeight320 = await page
+    .locator('.admin-modal-header')
+    .evaluate((el) => el.getBoundingClientRect().height);
+  expect(headerHeight320).toBeLessThanOrEqual(112);
+  await page.setViewportSize({ width: 1280, height: 844 });
   await page
     .locator('ion-textarea textarea')
     .fill('Suspensión restringida verificada en interfaz.');
@@ -456,11 +513,18 @@ test('Etapa 3 AdminWeb: KPI suspensiones, flujo de suspensión con impacto/reaut
   await expect(page.getByRole('button', { name: 'Confirmar identidad' })).toBeHidden();
   expect(suspensionSubmitCount).toBe(1);
 
-  // El propietario vuelve a confirmar explícitamente -> segundo envío con Idempotency-Key válida
+  // El propietario vuelve a confirmar explícitamente -> segundo envío conserva EXACTAMENTE la misma Idempotency-Key (AUD3-04)
   await page.getByRole('button', { name: 'Aplicar restricción' }).click();
   await expect(page.getByText('M-1001', { exact: true })).toBeVisible();
   expect(suspensionSubmitCount).toBe(2);
+  expect(capturedIdempotencyKeys[0]).toBe(capturedIdempotencyKeys[1]);
   expect(capturedIdempotencyKeys.every((k) => k.length >= 8)).toBe(true);
+
+  // AUD3-08: volver a /usuarios?accountStatus=suspended muestra solo el usuario suspendido y nunca la cuenta activa
+  await page.goto('/usuarios?accountStatus=suspended');
+  await expect(page.getByRole('link', { name: 'JugadorEtapa3' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'JugadorActivoLibre' })).toHaveCount(0);
+  await page.goto(`/usuarios/${USER_ID}`);
 
   // Pestaña "Medidas e historial" y levantamiento de medida
   await page.getByRole('tab', { name: 'Medidas e historial' }).click();
@@ -474,9 +538,18 @@ test('Etapa 3 AdminWeb: KPI suspensiones, flujo de suspensión con impacto/reaut
   await expect(page.getByRole('alertdialog')).toBeHidden();
   await expect(page.getByText('Levantada')).toBeVisible();
 
-  // 3) Detalle de expediente: ocultar contenido por versión exacta y cerrar con measure_applied
+  // 3) Detalle de expediente: AUD3-10 recarga ante CONTENT_VERSION_CHANGED, luego ocultamiento y cierre con measure_applied
   await page.goto(`/denuncias/${CASE_ID}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Expediente D-2042' })).toBeVisible();
+  const loadsBeforeConflict = caseDetailLoads;
+  await page.getByRole('button', { name: 'Ocultar versión denunciada' }).click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await page.locator('ion-textarea textarea').fill('Ocultamiento de nombre de liga ofensivo.');
+  await page.getByRole('button', { name: 'Confirmar ocultamiento' }).click();
+  await expect(page.getByRole('alertdialog')).toBeHidden();
+  await expect(page.getByText(/El contenido cambió después de la denuncia/)).toBeVisible();
+  expect(caseDetailLoads).toBeGreaterThan(loadsBeforeConflict);
+
   await page.getByRole('button', { name: 'Ocultar versión denunciada' }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.locator('ion-textarea textarea').fill('Ocultamiento de nombre de liga ofensivo.');

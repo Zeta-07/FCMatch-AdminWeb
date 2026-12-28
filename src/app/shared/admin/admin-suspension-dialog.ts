@@ -78,19 +78,13 @@ function generateIdempotencyKey(): string {
           aria-labelledby="admin-suspension-title"
           aria-describedby="admin-suspension-desc"
         >
-          <header class="admin-modal-header">
+          <header class="admin-modal-header admin-modal-header-compact">
             <div class="admin-modal-heading">
               <span class="admin-modal-icon" aria-hidden="true">
                 <ion-icon [icon]="shieldIcon" />
               </span>
               <div>
                 <h2 id="admin-suspension-title">Aplicar medida a {{ username() }}</h2>
-                <p id="admin-suspension-desc" class="muted">
-                  La sanción no altera resultados, tablas, llaves ni membresías deportivas.
-                  @if (caseRef()) {
-                    Se vinculará al expediente {{ caseRef() }}.
-                  }
-                </p>
               </div>
             </div>
             <ion-button
@@ -106,6 +100,12 @@ function generateIdempotencyKey(): string {
           </header>
 
           <div class="admin-modal-body">
+            <p id="admin-suspension-desc" class="admin-field-help admin-modal-lead">
+              La sanción no altera resultados, tablas, llaves ni membresías deportivas.
+              @if (caseRef()) {
+                Se vinculará al expediente {{ caseRef() }}.
+              }
+            </p>
             <form (submit)="submit($event)" novalidate [attr.aria-busy]="busy()">
               <div class="admin-field-group">
                 <ion-select
@@ -118,12 +118,8 @@ function generateIdempotencyKey(): string {
                   [disabled]="busy()"
                   (ionChange)="onModeChange($event)"
                 >
-                  <ion-select-option value="restricted">
-                    Acceso restringido (medida ordinaria)
-                  </ion-select-option>
-                  <ion-select-option value="full_block">
-                    Bloqueo total (solo sin compromisos activos)
-                  </ion-select-option>
+                  <ion-select-option value="restricted">Acceso restringido</ion-select-option>
+                  <ion-select-option value="full_block">Bloqueo total</ion-select-option>
                 </ion-select>
               </div>
 
@@ -190,9 +186,7 @@ function generateIdempotencyKey(): string {
                   <ion-select-option value="7d">7 días</ion-select-option>
                   <ion-select-option value="14d">14 días</ion-select-option>
                   <ion-select-option value="30d">30 días</ion-select-option>
-                  <ion-select-option value="custom"
-                    >Personalizada (1 h a 30 días)</ion-select-option
-                  >
+                  <ion-select-option value="custom">Personalizada (1 h–30 d)</ion-select-option>
                 </ion-select>
               </div>
 
@@ -307,6 +301,8 @@ export class AdminSuspensionDialog {
   readonly impactError = signal('');
 
   private impactSeq = 0;
+  private intentSignature = '';
+  private intentKey = '';
 
   readonly trimmedReason = computed(() => this.reason().trim());
 
@@ -345,6 +341,8 @@ export class AdminSuspensionDialog {
       const uid = this.userId();
       if (!isOpen) {
         this.impactSeq += 1;
+        this.intentSignature = '';
+        this.intentKey = '';
         this.mode.set('restricted');
         this.durationPreset.set('24h');
         this.customValue.set('2');
@@ -441,13 +439,25 @@ export class AdminSuspensionDialog {
       return;
     }
     const linkedCase = this.caseId();
+    const signature = JSON.stringify({
+      userId: this.userId(),
+      caseId: linkedCase ?? null,
+      mode: this.mode(),
+      durationPreset: this.durationPreset(),
+      customDurationMinutes: this.durationPreset() === 'custom' ? minutes : null,
+      reason: text,
+    });
+    if (signature !== this.intentSignature || !this.intentKey) {
+      this.intentSignature = signature;
+      this.intentKey = generateIdempotencyKey();
+    }
     this.confirmed.emit({
       mode: this.mode(),
       durationPreset: this.durationPreset(),
       ...(this.durationPreset() === 'custom' ? { customDurationMinutes: minutes } : {}),
       reason: text,
       ...(linkedCase ? { caseId: linkedCase } : {}),
-      idempotencyKey: generateIdempotencyKey(),
+      idempotencyKey: this.intentKey,
     });
   }
 

@@ -25,6 +25,14 @@ export interface AdminConfirmResult {
   readonly outcome?: 'no_action' | 'insufficient_evidence' | 'measure_applied';
   readonly linkedMeasureId?: string;
   readonly reason: string;
+  readonly idempotencyKey: string;
+}
+
+function generateConfirmIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `adm-${crypto.randomUUID()}`;
+  }
+  return `adm-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 @Component({
@@ -187,6 +195,8 @@ export class AdminConfirmDialog {
   readonly linkedMeasureId = signal('');
   readonly reason = signal('');
   readonly localError = signal('');
+  private intentSignature = '';
+  private intentKey = '';
 
   readonly trimmedReason = computed(() => this.reason().trim());
   readonly canSubmit = computed(() => {
@@ -201,6 +211,8 @@ export class AdminConfirmDialog {
   constructor() {
     effect(() => {
       if (!this.open()) {
+        this.intentSignature = '';
+        this.intentKey = '';
         this.reason.set('');
         this.localError.set('');
         this.outcome.set('no_action');
@@ -244,12 +256,28 @@ export class AdminConfirmDialog {
         return;
       }
     }
+    const reason = this.trimmedReason();
+    const signature = JSON.stringify({
+      title: this.title(),
+      description: this.description(),
+      outcome: this.requireOutcome() ? this.outcome() : null,
+      linkedMeasureId:
+        this.requireOutcome() && this.outcome() === 'measure_applied'
+          ? this.linkedMeasureId()
+          : null,
+      reason,
+    });
+    if (signature !== this.intentSignature || !this.intentKey) {
+      this.intentSignature = signature;
+      this.intentKey = generateConfirmIdempotencyKey();
+    }
     this.confirmed.emit({
       ...(this.requireOutcome() ? { outcome: this.outcome() } : {}),
       ...(this.requireOutcome() && this.outcome() === 'measure_applied'
         ? { linkedMeasureId: this.linkedMeasureId() }
         : {}),
-      reason: this.trimmedReason(),
+      reason,
+      idempotencyKey: this.intentKey,
     });
   }
 

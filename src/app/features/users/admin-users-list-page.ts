@@ -213,18 +213,19 @@ export class AdminUsersListPage extends AccessiblePage {
 
   protected readonly formatDate = formatLocalDateTime;
 
-  readonly activeFiltersCount = computed(() => {
-    let n = 0;
-    if (this.q().trim()) n += 1;
-    if (this.accountStatus() !== 'all') n += 1;
-    if (this.sortBy() !== 'createdAt') n += 1;
-    return n;
-  });
-
   private readonly applied = signal({
     q: '',
     accountStatus: 'all',
     sortBy: 'createdAt',
+  });
+
+  readonly activeFiltersCount = computed(() => {
+    const f = this.applied();
+    let n = 0;
+    if (f.q) n += 1;
+    if (f.accountStatus !== 'all') n += 1;
+    if (f.sortBy !== 'createdAt') n += 1;
+    return n;
   });
 
   constructor() {

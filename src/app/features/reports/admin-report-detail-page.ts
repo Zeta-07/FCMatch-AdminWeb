@@ -40,13 +40,6 @@ import {
 } from '../../shared/admin/admin-labels';
 import { AccessiblePage } from '../../shared/identity/accessible-page';
 
-function newIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `adm-${crypto.randomUUID()}`;
-  }
-  return `adm-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-}
-
 @Component({
   selector: 'fc-admin-report-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -817,7 +810,14 @@ export class AdminReportDetailPage extends AccessiblePage {
             : 'Se requiere confirmación de identidad reciente para aplicar esta medida.',
         );
       } else {
-        this.dialogError.set(adminErrorMessage(err, 'No se pudo aplicar la medida al usuario.'));
+        const msg = adminErrorMessage(err, 'No se pudo aplicar la medida al usuario.');
+        const code = apiErrorCode(err);
+        this.dialogError.set(msg);
+        if (code === 'CASE_STATUS_CONFLICT' || code === 'CASE_VERSION_CONFLICT') {
+          this.suspendDialogOpen.set(false);
+          this.actionError.set(msg);
+          void this.load();
+        }
       }
     } finally {
       this.acting.set(false);
@@ -845,7 +845,7 @@ export class AdminReportDetailPage extends AccessiblePage {
             reason: result.reason,
             confirm: true,
           },
-          newIdempotencyKey(),
+          result.idempotencyKey,
         );
         if (rootSeq !== this.loadSeq || id !== this.caseId) return;
         this.dialogMode.set(null);
@@ -861,7 +861,7 @@ export class AdminReportDetailPage extends AccessiblePage {
         const restored = await this.api.restoreContentAction(
           measure.id,
           { reason: result.reason, confirm: true },
-          newIdempotencyKey(),
+          result.idempotencyKey,
         );
         if (rootSeq !== this.loadSeq || id !== this.caseId) return;
         this.dialogMode.set(null);
@@ -913,9 +913,16 @@ export class AdminReportDetailPage extends AccessiblePage {
             err,
             'No se pudo completar la operación sobre el expediente.',
           );
+          const code = apiErrorCode(err);
           this.dialogError.set(msg);
-          if (apiErrorCode(err) === 'CASE_VERSION_CONFLICT') {
+          if (
+            code === 'CASE_VERSION_CONFLICT' ||
+            code === 'CASE_STATUS_CONFLICT' ||
+            code === 'CONTENT_VERSION_CHANGED'
+          ) {
             this.dialogMode.set(null);
+            this.pendingHideScope.set(null);
+            this.pendingRestoreMeasure.set(null);
             this.actionError.set(msg);
             void this.load();
           }
