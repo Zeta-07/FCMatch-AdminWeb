@@ -5,6 +5,8 @@ import { API_BASE_URL } from './api-base-url';
 import { ADMIN_PROTECTED } from './admin-auth-api';
 import type {
   AdminAccountMeasureItem,
+  AdminEvidenceAccessResponse,
+  AdminRetainedEvidencePage,
   AdminAccountMeasurePage,
   AdminApplySuspensionRequest,
   AdminAuditEventItem,
@@ -343,6 +345,28 @@ export class AdminConsoleApi {
       this.http.get<AdminCaseMeasurePage>(
         `${this.baseUrl}/admin/reports/${encodeURIComponent(id)}/measures`,
         this.options(query),
+      ),
+    );
+  }
+
+  listCaseEvidences(
+    id: string,
+    query?: Record<string, QueryValue>,
+  ): Promise<AdminRetainedEvidencePage> {
+    return firstValueFrom(
+      this.http.get<AdminRetainedEvidencePage>(
+        `${this.baseUrl}/admin/reports/${encodeURIComponent(id)}/evidences`,
+        this.options(query),
+      ),
+    );
+  }
+
+  grantEvidenceAccess(id: string, evidenceId: string): Promise<AdminEvidenceAccessResponse> {
+    return firstValueFrom(
+      this.http.post<AdminEvidenceAccessResponse>(
+        `${this.baseUrl}/admin/reports/${encodeURIComponent(id)}/evidences/${encodeURIComponent(evidenceId)}/access`,
+        null,
+        this.options(),
       ),
     );
   }

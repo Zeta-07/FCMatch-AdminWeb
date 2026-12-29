@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { IonButton } from '@ionic/angular/ion-button';
@@ -9,6 +10,8 @@ import type {
   AdminCaseHideableScope,
   AdminCaseMeasureItem,
   AdminCaseMeasurePage,
+  AdminRetainedEvidenceItem,
+  AdminRetainedEvidencePage,
   AdminSafetyCaseDetail,
   AdminSafetyCaseHistoryPage,
 } from '../../core/api/types.gen';
@@ -27,6 +30,7 @@ import {
   AdminSuspensionDialog,
   type AdminSuspensionSubmitPayload,
 } from '../../shared/admin/admin-suspension-dialog';
+import { AdminEvidenceViewer } from '../../shared/admin/admin-evidence-viewer';
 import {
   CASE_CATEGORY_LABELS,
   CASE_EVENT_LABELS,
@@ -34,6 +38,9 @@ import {
   CASE_STATUS_LABELS,
   CASE_STATUS_TONES,
   CASE_TARGET_LABELS,
+  EVIDENCE_KIND_LABELS,
+  EVIDENCE_STATE_LABELS,
+  EVIDENCE_STATE_TONES,
   formatLocalDateTime,
   MEASURE_STATUS_LABELS,
   MEASURE_STATUS_TONES,
@@ -51,6 +58,7 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
     AdminAvatar,
     AdminConfirmDialog,
     AdminSuspensionDialog,
+    AdminEvidenceViewer,
     IonButton,
     RouterLink,
   ],
@@ -249,6 +257,119 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
               <p class="admin-snapshot-quote">{{ c.reportedSnapshot.tournamentDescription }}</p>
             }
           </article>
+
+          @if (showEvidenceCard()) {
+            <article class="admin-detail-card admin-evidence-card">
+              <div class="admin-card-head">
+                <h2 id="evidence-retained-heading" tabindex="-1">Evidencia denunciada</h2>
+                <ion-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  class="admin-action-btn"
+                  [disabled]="evidenceLoading()"
+                  (click)="loadEvidences()"
+                >
+                  Actualizar
+                </ion-button>
+              </div>
+
+              @if (evidenceLoading() && evidence() === null && !evidenceError()) {
+                <p class="admin-field-help" role="status">Cargando evidencia retenida…</p>
+              } @else if (evidenceError()) {
+                <p class="feedback error admin-evidence-feedback" role="alert">
+                  {{ evidenceError() }}
+                </p>
+                <div class="admin-evidence-actions">
+                  <ion-button
+                    type="button"
+                    fill="outline"
+                    size="small"
+                    class="admin-action-btn"
+                    [disabled]="evidenceLoading()"
+                    (click)="loadEvidences()"
+                  >
+                    Reintentar
+                  </ion-button>
+                </div>
+              } @else {
+                @if (evidenceFeedback()) {
+                  <p
+                    class="feedback admin-evidence-feedback"
+                    [class.error]="evidenceFeedbackIsError()"
+                    [attr.role]="evidenceFeedbackIsError() ? 'alert' : 'status'"
+                  >
+                    {{ evidenceFeedback() }}
+                  </p>
+                }
+
+                @if (evidenceItems().length > 0) {
+                  <ul class="admin-evidence-list">
+                    @for (ev of evidenceItems(); track ev.id) {
+                      <li class="admin-evidence-row">
+                        <div class="admin-evidence-row-head">
+                          <strong>{{ evidenceKindLabel(ev.kind) }}</strong>
+                          <fc-admin-status-badge
+                            [label]="evidenceStateLabel(ev.state)"
+                            [tone]="evidenceStateTone(ev.state)"
+                          />
+                        </div>
+                        <div class="admin-evidence-meta">
+                          <span>Creada: {{ formatDate(ev.createdAt) }}</span>
+                          @if (ev.retentionExpiresAt) {
+                            <span
+                              >Vigencia de conservación:
+                              {{ formatDate(ev.retentionExpiresAt) }}</span
+                            >
+                          }
+                          @if (ev.contentType) {
+                            <span>
+                              {{ ev.contentType }}
+                              @if (ev.sizeBytes) {
+                                · {{ ev.sizeBytes }} bytes
+                              }
+                            </span>
+                          }
+                        </div>
+                        @if (ev.canAccess && ev.state === 'available') {
+                          <div class="admin-evidence-actions">
+                            <ion-button
+                              type="button"
+                              size="small"
+                              class="admin-action-btn"
+                              [id]="'evidence-view-action-' + ev.id"
+                              [disabled]="evidenceRequesting() || evidenceLoading()"
+                              (click)="requestEvidenceAccess(ev)"
+                            >
+                              Ver imagen
+                            </ion-button>
+                          </div>
+                        }
+                      </li>
+                    }
+                  </ul>
+                } @else if (evidenceFallbackState(); as fallbackState) {
+                  <div class="admin-evidence-legacy">
+                    <fc-admin-status-badge
+                      [label]="evidenceStateLabel(fallbackState)"
+                      [tone]="evidenceStateTone(fallbackState)"
+                    />
+                    <p class="admin-field-help">
+                      {{
+                        fallbackState === 'not_retained'
+                          ? 'No se pudo conservar la imagen denunciada. Se conservan únicamente los metadatos del expediente.'
+                          : 'No hay una copia disponible para consultar desde esta vista.'
+                      }}
+                    </p>
+                  </div>
+                } @else {
+                  <p class="admin-field-help">
+                    Este expediente no tiene evidencia de imagen retenida.
+                  </p>
+                }
+              }
+            </article>
+          }
 
           <article class="admin-detail-card">
             <h2>Estado actual del recurso</h2>
@@ -470,6 +591,18 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
           }
         }
       }
+
+      @defer (when viewerOpen() && viewerUrl()) {
+        <fc-admin-evidence-viewer
+          [open]="viewerOpen()"
+          [url]="viewerUrl()"
+          [title]="viewerTitle()"
+          [description]="viewerDescription()"
+          [alt]="viewerAlt()"
+          [expiresLabel]="viewerExpiresLabel()"
+          (closed)="closeViewer(false)"
+        />
+      }
     </fc-admin-shell>
   `,
 })
@@ -495,6 +628,54 @@ export class AdminReportDetailPage extends AccessiblePage {
   readonly pendingRestoreMeasure = signal<AdminCaseMeasureItem | null>(null);
   readonly suspendDialogOpen = signal(false);
   readonly dialogError = signal('');
+
+  readonly evidence = signal<AdminRetainedEvidencePage | null>(null);
+  readonly evidenceLoading = signal(false);
+  readonly evidenceError = signal('');
+  readonly evidenceSupported = signal(true);
+  readonly evidenceRequesting = signal(false);
+  readonly evidenceFeedback = signal('');
+  readonly evidenceFeedbackIsError = signal(false);
+  readonly viewerOpen = signal(false);
+  readonly viewerUrl = signal('');
+  readonly viewerExpiresAt = signal('');
+  readonly viewerItem = signal<AdminRetainedEvidenceItem | null>(null);
+
+  readonly evidenceItems = computed(() => this.evidence()?.items ?? []);
+  readonly showEvidenceCard = computed(() => {
+    const c = this.detail();
+    if (!c) return false;
+    if (this.evidenceItems().length > 0) return true;
+    if (c.retainedEvidence === undefined) return false;
+    if (c.retainedEvidence) return true;
+    return c.targetType === 'avatar' || c.targetType === 'match_evidence';
+  });
+  readonly evidenceFallbackState = computed(() => {
+    if (this.evidenceItems().length > 0) return null;
+    const c = this.detail();
+    if (!c) return null;
+    if (c.retainedEvidence === undefined) return null;
+    if (c.retainedEvidence) return c.retainedEvidence.state;
+    if (c.targetType === 'avatar' || c.targetType === 'match_evidence') return 'not_retained';
+    return null;
+  });
+  readonly viewerTitle = computed(() => {
+    const item = this.viewerItem();
+    return item
+      ? `Evidencia denunciada · ${this.evidenceKindLabel(item.kind)}`
+      : 'Evidencia denunciada';
+  });
+  readonly viewerDescription = computed(
+    () =>
+      `Copia privada verificada del expediente ${this.detail()?.caseRef ?? ''}. Visible solo en esta sesión administrativa.`,
+  );
+  readonly viewerAlt = computed(() => {
+    const item = this.viewerItem();
+    return item
+      ? `Imagen de ${EVIDENCE_KIND_LABELS[item.kind] ?? 'la evidencia denunciada'}`
+      : 'Imagen de la evidencia denunciada';
+  });
+  readonly viewerExpiresLabel = computed(() => formatLocalDateTime(this.viewerExpiresAt()) || '—');
 
   readonly closeMeasureOptions = computed<readonly AdminConfirmMeasureOption[]>(() =>
     (this.caseMeasures()?.items ?? []).map((m) => ({
@@ -554,6 +735,10 @@ export class AdminReportDetailPage extends AccessiblePage {
   private caseId = '';
   private loadSeq = 0;
   private historySeq = 0;
+  private evidenceSeq = 0;
+  private evidenceRequestSeq = 0;
+  private viewerSeq = 0;
+  private viewerTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly formatDate = formatLocalDateTime;
 
@@ -565,6 +750,13 @@ export class AdminReportDetailPage extends AccessiblePage {
   private clearPrivateState() {
     this.loadSeq += 1;
     this.historySeq += 1;
+    this.evidenceSeq += 1;
+    this.evidenceRequestSeq += 1;
+    this.viewerSeq += 1;
+    if (this.viewerTimer !== undefined) {
+      clearTimeout(this.viewerTimer);
+      this.viewerTimer = undefined;
+    }
     this.detail.set(null);
     this.history.set(null);
     this.caseMeasures.set(null);
@@ -582,6 +774,17 @@ export class AdminReportDetailPage extends AccessiblePage {
     this.dialogError.set('');
     this.historyCursor.set(null);
     this.historyStack.set([]);
+    this.evidence.set(null);
+    this.evidenceLoading.set(false);
+    this.evidenceError.set('');
+    this.evidenceSupported.set(true);
+    this.evidenceRequesting.set(false);
+    this.evidenceFeedback.set('');
+    this.evidenceFeedbackIsError.set(false);
+    this.viewerOpen.set(false);
+    this.viewerUrl.set('');
+    this.viewerExpiresAt.set('');
+    this.viewerItem.set(null);
   }
 
   override ionViewDidEnter() {
@@ -627,26 +830,212 @@ export class AdminReportDetailPage extends AccessiblePage {
     return MEASURE_STATUS_TONES[status] ?? 'neutral';
   }
 
+  evidenceKindLabel(kind: string): string {
+    return EVIDENCE_KIND_LABELS[kind] ?? kind;
+  }
+
+  evidenceStateLabel(state: string): string {
+    return EVIDENCE_STATE_LABELS[state] ?? state;
+  }
+
+  evidenceStateTone(state: string): AdminBadgeTone {
+    return EVIDENCE_STATE_TONES[state] ?? 'neutral';
+  }
+
+  private isEvidenceEndpointUnavailable(error: unknown): boolean {
+    return error instanceof HttpErrorResponse && (error.status === 404 || error.status === 405);
+  }
+
+  async loadEvidences() {
+    const id = this.caseId;
+    if (!id) return;
+    const seq = ++this.evidenceSeq;
+    const rootSeq = this.loadSeq;
+    const revision = this.session.revision();
+    this.evidenceLoading.set(true);
+    this.evidenceError.set('');
+    try {
+      const result = await this.api.listCaseEvidences(id, { page: 1, limit: 10 });
+      if (
+        seq !== this.evidenceSeq ||
+        rootSeq !== this.loadSeq ||
+        revision !== this.session.revision() ||
+        id !== this.caseId
+      )
+        return;
+      this.evidenceSupported.set(true);
+      this.evidence.set(result);
+    } catch (err) {
+      if (
+        seq !== this.evidenceSeq ||
+        rootSeq !== this.loadSeq ||
+        revision !== this.session.revision() ||
+        id !== this.caseId
+      )
+        return;
+      if (this.isEvidenceEndpointUnavailable(err)) {
+        this.evidenceSupported.set(false);
+        this.evidence.set(null);
+        this.evidenceError.set('');
+      } else {
+        this.evidenceError.set(
+          adminErrorMessage(err, 'No se pudo cargar la evidencia retenida del expediente.'),
+        );
+      }
+    } finally {
+      if (seq === this.evidenceSeq) this.evidenceLoading.set(false);
+    }
+  }
+
   async load() {
     if (!this.caseId) return;
     const seq = ++this.loadSeq;
     this.loading.set(true);
     this.error.set('');
     try {
-      const [detail, history, measures] = await Promise.all([
+      const [detail, history, measures, evidences] = await Promise.all([
         this.api.getCase(this.caseId),
         this.api.listCaseHistory(this.caseId, { limit: 10 }),
         this.api.listCaseMeasures(this.caseId, { page: 1, limit: 50 }),
+        this.api
+          .listCaseEvidences(this.caseId, { page: 1, limit: 10 })
+          .then((value) => ({ ok: true as const, value }))
+          .catch((error: unknown) => ({ ok: false as const, error })),
       ]);
       if (seq !== this.loadSeq) return;
       this.detail.set(detail);
       this.history.set(history);
       this.caseMeasures.set(measures);
+      if (evidences.ok) {
+        this.evidenceSupported.set(true);
+        this.evidence.set(evidences.value);
+        this.evidenceError.set('');
+      } else if (this.isEvidenceEndpointUnavailable(evidences.error)) {
+        this.evidenceSupported.set(false);
+        this.evidence.set(null);
+        this.evidenceError.set('');
+      } else {
+        this.evidence.set(null);
+        this.evidenceError.set(
+          adminErrorMessage(
+            evidences.error,
+            'No se pudo cargar la evidencia retenida del expediente.',
+          ),
+        );
+      }
     } catch (err) {
       if (seq !== this.loadSeq) return;
       this.error.set(adminErrorMessage(err, 'No se pudo cargar el expediente solicitado.'));
     } finally {
       if (seq === this.loadSeq) this.loading.set(false);
+    }
+  }
+
+  async requestEvidenceAccess(item: AdminRetainedEvidenceItem) {
+    if (!item.canAccess || item.state !== 'available' || this.evidenceRequesting()) return;
+    const caseId = this.caseId;
+    const id = item.id;
+    const seq = ++this.evidenceRequestSeq;
+    const rootSeq = this.loadSeq;
+    const revision = this.session.revision();
+    this.evidenceRequesting.set(true);
+    this.evidenceFeedback.set('');
+    this.evidenceFeedbackIsError.set(false);
+    try {
+      const granted = await this.api.grantEvidenceAccess(caseId, id);
+      if (
+        seq !== this.evidenceRequestSeq ||
+        rootSeq !== this.loadSeq ||
+        revision !== this.session.revision() ||
+        caseId !== this.caseId ||
+        !this.session.authenticated()
+      )
+        return;
+      this.openViewer(item, granted.url, granted.expiresAt);
+    } catch (err) {
+      if (
+        seq !== this.evidenceRequestSeq ||
+        rootSeq !== this.loadSeq ||
+        caseId !== this.caseId ||
+        !this.session.authenticated()
+      )
+        return;
+      const code = apiErrorCode(err);
+      if (code === 'ADMIN_REAUTH_REQUIRED') {
+        const ok = await this.session.requestReauthentication(
+          'Confirma tu identidad reciente para ver la evidencia retenida.',
+        );
+        if (
+          seq !== this.evidenceRequestSeq ||
+          rootSeq !== this.loadSeq ||
+          caseId !== this.caseId ||
+          !this.session.authenticated()
+        )
+          return;
+        this.evidenceFeedbackIsError.set(!ok);
+        this.evidenceFeedback.set(
+          ok
+            ? 'Identidad confirmada. Pulsa de nuevo «Ver imagen» para continuar.'
+            : 'Se requiere confirmación de identidad reciente para ver la evidencia.',
+        );
+      } else {
+        this.evidenceFeedbackIsError.set(true);
+        this.evidenceFeedback.set(
+          adminErrorMessage(err, 'No se pudo conceder acceso a la evidencia retenida.'),
+        );
+        if (
+          code === 'EVIDENCE_UNAVAILABLE' ||
+          code === 'FEATURE_NOT_ENABLED' ||
+          code === 'NOT_FOUND'
+        ) {
+          void this.loadEvidences();
+        }
+      }
+    } finally {
+      if (seq === this.evidenceRequestSeq) this.evidenceRequesting.set(false);
+    }
+  }
+
+  private openViewer(item: AdminRetainedEvidenceItem, url: string, expiresAt: string) {
+    this.viewerSeq += 1;
+    const viewerRevision = this.viewerSeq;
+    if (this.viewerTimer !== undefined) clearTimeout(this.viewerTimer);
+    this.viewerItem.set(item);
+    this.viewerUrl.set(url);
+    this.viewerExpiresAt.set(expiresAt);
+    this.viewerOpen.set(true);
+    this.evidenceFeedback.set('');
+    this.evidenceFeedbackIsError.set(false);
+    const remaining = Math.max(0, Date.parse(expiresAt) - Date.now());
+    this.viewerTimer = setTimeout(() => {
+      if (viewerRevision !== this.viewerSeq) return;
+      this.closeViewer(true);
+    }, remaining);
+  }
+
+  closeViewer(expired: boolean) {
+    if (!this.viewerOpen() && !this.viewerUrl() && !expired) return;
+    this.viewerSeq += 1;
+    if (this.viewerTimer !== undefined) {
+      clearTimeout(this.viewerTimer);
+      this.viewerTimer = undefined;
+    }
+    this.viewerOpen.set(false);
+    this.viewerUrl.set('');
+    this.viewerExpiresAt.set('');
+    this.viewerItem.set(null);
+    if (expired) {
+      this.evidenceFeedbackIsError.set(false);
+      this.evidenceFeedback.set(
+        'La autorización temporal expiró. Vuelve a solicitar «Ver imagen» si lo necesitas.',
+      );
+    }
+    if (typeof document !== 'undefined') {
+      const restoreFocus = () => {
+        document.getElementById('evidence-retained-heading')?.focus({ preventScroll: true });
+      };
+      queueMicrotask(restoreFocus);
+      setTimeout(restoreFocus, 150);
     }
   }
 
