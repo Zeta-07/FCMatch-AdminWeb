@@ -258,119 +258,6 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
             }
           </article>
 
-          @if (showEvidenceCard()) {
-            <article class="admin-detail-card admin-evidence-card">
-              <div class="admin-card-head">
-                <h2 id="evidence-retained-heading" tabindex="-1">Evidencia denunciada</h2>
-                <ion-button
-                  type="button"
-                  fill="outline"
-                  size="small"
-                  class="admin-action-btn"
-                  [disabled]="evidenceLoading()"
-                  (click)="loadEvidences()"
-                >
-                  Actualizar
-                </ion-button>
-              </div>
-
-              @if (evidenceLoading() && evidence() === null && !evidenceError()) {
-                <p class="admin-field-help" role="status">Cargando evidencia retenida…</p>
-              } @else if (evidenceError()) {
-                <p class="feedback error admin-evidence-feedback" role="alert">
-                  {{ evidenceError() }}
-                </p>
-                <div class="admin-evidence-actions">
-                  <ion-button
-                    type="button"
-                    fill="outline"
-                    size="small"
-                    class="admin-action-btn"
-                    [disabled]="evidenceLoading()"
-                    (click)="loadEvidences()"
-                  >
-                    Reintentar
-                  </ion-button>
-                </div>
-              } @else {
-                @if (evidenceFeedback()) {
-                  <p
-                    class="feedback admin-evidence-feedback"
-                    [class.error]="evidenceFeedbackIsError()"
-                    [attr.role]="evidenceFeedbackIsError() ? 'alert' : 'status'"
-                  >
-                    {{ evidenceFeedback() }}
-                  </p>
-                }
-
-                @if (evidenceItems().length > 0) {
-                  <ul class="admin-evidence-list">
-                    @for (ev of evidenceItems(); track ev.id) {
-                      <li class="admin-evidence-row">
-                        <div class="admin-evidence-row-head">
-                          <strong>{{ evidenceKindLabel(ev.kind) }}</strong>
-                          <fc-admin-status-badge
-                            [label]="evidenceStateLabel(ev.state)"
-                            [tone]="evidenceStateTone(ev.state)"
-                          />
-                        </div>
-                        <div class="admin-evidence-meta">
-                          <span>Creada: {{ formatDate(ev.createdAt) }}</span>
-                          @if (ev.retentionExpiresAt) {
-                            <span
-                              >Vigencia de conservación:
-                              {{ formatDate(ev.retentionExpiresAt) }}</span
-                            >
-                          }
-                          @if (ev.contentType) {
-                            <span>
-                              {{ ev.contentType }}
-                              @if (ev.sizeBytes) {
-                                · {{ ev.sizeBytes }} bytes
-                              }
-                            </span>
-                          }
-                        </div>
-                        @if (ev.canAccess && ev.state === 'available') {
-                          <div class="admin-evidence-actions">
-                            <ion-button
-                              type="button"
-                              size="small"
-                              class="admin-action-btn"
-                              [id]="'evidence-view-action-' + ev.id"
-                              [disabled]="evidenceRequesting() || evidenceLoading()"
-                              (click)="requestEvidenceAccess(ev)"
-                            >
-                              Ver imagen
-                            </ion-button>
-                          </div>
-                        }
-                      </li>
-                    }
-                  </ul>
-                } @else if (evidenceFallbackState(); as fallbackState) {
-                  <div class="admin-evidence-legacy">
-                    <fc-admin-status-badge
-                      [label]="evidenceStateLabel(fallbackState)"
-                      [tone]="evidenceStateTone(fallbackState)"
-                    />
-                    <p class="admin-field-help">
-                      {{
-                        fallbackState === 'not_retained'
-                          ? 'No se pudo conservar la imagen denunciada. Se conservan únicamente los metadatos del expediente.'
-                          : 'No hay una copia disponible para consultar desde esta vista.'
-                      }}
-                    </p>
-                  </div>
-                } @else {
-                  <p class="admin-field-help">
-                    Este expediente no tiene evidencia de imagen retenida.
-                  </p>
-                }
-              }
-            </article>
-          }
-
           <article class="admin-detail-card">
             <h2>Estado actual del recurso</h2>
             <dl class="admin-kv-list">
@@ -399,6 +286,123 @@ import { AccessiblePage } from '../../shared/identity/accessible-page';
             </dl>
           </article>
         </section>
+
+        @if (showEvidenceCard()) {
+          <article class="admin-detail-card admin-evidence-card admin-section-gap">
+            <div class="admin-card-head">
+              <h2 id="evidence-retained-heading" tabindex="-1">Evidencia denunciada</h2>
+              <ion-button
+                type="button"
+                fill="outline"
+                size="small"
+                class="admin-action-btn"
+                [disabled]="evidenceLoading()"
+                (click)="loadEvidences()"
+              >
+                Actualizar
+              </ion-button>
+            </div>
+
+            @if (evidenceLoading() && evidence() === null && !evidenceError()) {
+              <p class="admin-field-help" role="status">Cargando evidencia retenida…</p>
+            } @else if (evidenceError()) {
+              <p class="feedback error admin-evidence-feedback" role="alert">
+                {{ evidenceError() }}
+              </p>
+              <div class="admin-evidence-actions">
+                <ion-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  class="admin-action-btn"
+                  [disabled]="evidenceLoading()"
+                  (click)="loadEvidences()"
+                >
+                  Reintentar
+                </ion-button>
+              </div>
+            } @else {
+              @if (evidenceFeedback()) {
+                <p
+                  class="feedback admin-evidence-feedback"
+                  [class.error]="evidenceFeedbackTone() === 'error'"
+                  [class.success]="evidenceFeedbackTone() === 'success'"
+                  [class.warning]="evidenceFeedbackTone() === 'warning'"
+                  [attr.role]="evidenceFeedbackTone() === 'error' ? 'alert' : 'status'"
+                >
+                  {{ evidenceFeedback() }}
+                </p>
+              }
+
+              @if (evidenceItems().length > 0) {
+                <ul class="admin-evidence-list">
+                  @for (ev of evidenceItems(); track ev.id) {
+                    <li class="admin-evidence-row">
+                      <div class="admin-evidence-info">
+                        <div class="admin-evidence-row-head">
+                          <strong>{{ evidenceKindLabel(ev.kind) }}</strong>
+                          <fc-admin-status-badge
+                            [label]="evidenceStateLabel(ev.state)"
+                            [tone]="evidenceStateTone(ev.state)"
+                          />
+                        </div>
+                        <div class="admin-evidence-meta">
+                          <span>Creada: {{ formatDate(ev.createdAt) }}</span>
+                          @if (ev.retentionExpiresAt) {
+                            <span
+                              >Vigencia de conservación:
+                              {{ formatDate(ev.retentionExpiresAt) }}</span
+                            >
+                          }
+                          @if (ev.contentType) {
+                            <span>
+                              {{ ev.contentType }}
+                              @if (ev.sizeBytes) {
+                                · {{ ev.sizeBytes }} bytes
+                              }
+                            </span>
+                          }
+                        </div>
+                      </div>
+                      @if (ev.canAccess && ev.state === 'available') {
+                        <div class="admin-evidence-actions">
+                          <ion-button
+                            type="button"
+                            size="small"
+                            class="admin-action-btn"
+                            [id]="'evidence-view-action-' + ev.id"
+                            [disabled]="evidenceRequesting() || evidenceLoading()"
+                            (click)="requestEvidenceAccess(ev)"
+                          >
+                            Ver imagen
+                          </ion-button>
+                        </div>
+                      }
+                    </li>
+                  }
+                </ul>
+              } @else if (evidenceFallbackState(); as fallbackState) {
+                <div class="admin-evidence-legacy">
+                  <fc-admin-status-badge
+                    [label]="evidenceStateLabel(fallbackState)"
+                    [tone]="evidenceStateTone(fallbackState)"
+                  />
+                  <p class="admin-field-help">
+                    {{
+                      fallbackState === 'not_retained'
+                        ? 'No se pudo conservar la imagen denunciada. Se conservan únicamente los metadatos del expediente.'
+                        : 'No hay una copia disponible para consultar desde esta vista.'
+                    }}
+                  </p>
+                </div>
+              } @else {
+                <p class="admin-field-help">
+                  Este expediente no tiene evidencia de imagen retenida.
+                </p>
+              }
+            }
+          </article>
+        }
 
         <article class="admin-detail-card admin-section-gap">
           <div class="admin-card-head">
@@ -635,7 +639,7 @@ export class AdminReportDetailPage extends AccessiblePage {
   readonly evidenceSupported = signal(true);
   readonly evidenceRequesting = signal(false);
   readonly evidenceFeedback = signal('');
-  readonly evidenceFeedbackIsError = signal(false);
+  readonly evidenceFeedbackTone = signal<'neutral' | 'success' | 'warning' | 'error'>('neutral');
   readonly viewerOpen = signal(false);
   readonly viewerUrl = signal('');
   readonly viewerExpiresAt = signal('');
@@ -739,6 +743,7 @@ export class AdminReportDetailPage extends AccessiblePage {
   private evidenceRequestSeq = 0;
   private viewerSeq = 0;
   private viewerTimer: ReturnType<typeof setTimeout> | undefined;
+  private pendingEvidenceFocusRestore = false;
 
   protected readonly formatDate = formatLocalDateTime;
 
@@ -780,11 +785,12 @@ export class AdminReportDetailPage extends AccessiblePage {
     this.evidenceSupported.set(true);
     this.evidenceRequesting.set(false);
     this.evidenceFeedback.set('');
-    this.evidenceFeedbackIsError.set(false);
+    this.evidenceFeedbackTone.set('neutral');
     this.viewerOpen.set(false);
     this.viewerUrl.set('');
     this.viewerExpiresAt.set('');
     this.viewerItem.set(null);
+    this.pendingEvidenceFocusRestore = false;
   }
 
   override ionViewDidEnter() {
@@ -940,7 +946,7 @@ export class AdminReportDetailPage extends AccessiblePage {
     const revision = this.session.revision();
     this.evidenceRequesting.set(true);
     this.evidenceFeedback.set('');
-    this.evidenceFeedbackIsError.set(false);
+    this.evidenceFeedbackTone.set('neutral');
     try {
       const granted = await this.api.grantEvidenceAccess(caseId, id);
       if (
@@ -972,14 +978,14 @@ export class AdminReportDetailPage extends AccessiblePage {
           !this.session.authenticated()
         )
           return;
-        this.evidenceFeedbackIsError.set(!ok);
+        this.evidenceFeedbackTone.set(ok ? 'success' : 'error');
         this.evidenceFeedback.set(
           ok
             ? 'Identidad confirmada. Pulsa de nuevo «Ver imagen» para continuar.'
             : 'Se requiere confirmación de identidad reciente para ver la evidencia.',
         );
       } else {
-        this.evidenceFeedbackIsError.set(true);
+        this.evidenceFeedbackTone.set('error');
         this.evidenceFeedback.set(
           adminErrorMessage(err, 'No se pudo conceder acceso a la evidencia retenida.'),
         );
@@ -1005,7 +1011,7 @@ export class AdminReportDetailPage extends AccessiblePage {
     this.viewerExpiresAt.set(expiresAt);
     this.viewerOpen.set(true);
     this.evidenceFeedback.set('');
-    this.evidenceFeedbackIsError.set(false);
+    this.evidenceFeedbackTone.set('neutral');
     const remaining = Math.max(0, Date.parse(expiresAt) - Date.now());
     this.viewerTimer = setTimeout(() => {
       if (viewerRevision !== this.viewerSeq) return;
@@ -1013,30 +1019,43 @@ export class AdminReportDetailPage extends AccessiblePage {
     }, remaining);
   }
 
+  private restoreEvidenceHeadingFocus() {
+    if (typeof document === 'undefined') return;
+    const focusHeading = () => {
+      document.getElementById('evidence-retained-heading')?.focus({ preventScroll: true });
+    };
+    queueMicrotask(focusHeading);
+    setTimeout(focusHeading, 150);
+  }
+
   closeViewer(expired: boolean) {
-    if (!this.viewerOpen() && !this.viewerUrl() && !expired) return;
+    if (!this.viewerOpen() && !this.viewerUrl() && !expired) {
+      if (this.pendingEvidenceFocusRestore) {
+        this.pendingEvidenceFocusRestore = false;
+        this.restoreEvidenceHeadingFocus();
+      }
+      return;
+    }
     this.viewerSeq += 1;
     if (this.viewerTimer !== undefined) {
       clearTimeout(this.viewerTimer);
       this.viewerTimer = undefined;
     }
+    const wasOpen = this.viewerOpen();
     this.viewerOpen.set(false);
     this.viewerUrl.set('');
     this.viewerExpiresAt.set('');
     this.viewerItem.set(null);
     if (expired) {
-      this.evidenceFeedbackIsError.set(false);
+      this.pendingEvidenceFocusRestore = wasOpen;
+      this.evidenceFeedbackTone.set('warning');
       this.evidenceFeedback.set(
         'La autorización temporal expiró. Vuelve a solicitar «Ver imagen» si lo necesitas.',
       );
+    } else {
+      this.pendingEvidenceFocusRestore = false;
     }
-    if (typeof document !== 'undefined') {
-      const restoreFocus = () => {
-        document.getElementById('evidence-retained-heading')?.focus({ preventScroll: true });
-      };
-      queueMicrotask(restoreFocus);
-      setTimeout(restoreFocus, 150);
-    }
+    this.restoreEvidenceHeadingFocus();
   }
 
   async loadHistoryPage(

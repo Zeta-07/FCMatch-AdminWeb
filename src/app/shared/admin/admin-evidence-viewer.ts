@@ -30,15 +30,15 @@ import { closeOutline, imageOutline } from 'ionicons/icons';
           role="dialog"
           aria-modal="true"
           aria-labelledby="admin-evidence-viewer-title"
+          aria-describedby="admin-evidence-viewer-desc"
         >
-          <header class="admin-modal-header">
+          <header class="admin-modal-header admin-modal-header-compact">
             <div class="admin-modal-heading">
               <span class="admin-modal-icon" aria-hidden="true">
                 <ion-icon [icon]="imageIcon" />
               </span>
               <div>
                 <h2 id="admin-evidence-viewer-title">{{ title() }}</h2>
-                <p class="muted">{{ description() }}</p>
               </div>
             </div>
             <ion-button
@@ -52,16 +52,16 @@ import { closeOutline, imageOutline } from 'ionicons/icons';
             </ion-button>
           </header>
           <div class="admin-modal-body admin-evidence-body">
-            <p class="admin-field-help">
-              Enlace temporal de solo lectura vigente hasta {{ expiresLabel() }}. No se refresca
-              automáticamente.
+            <p id="admin-evidence-viewer-desc" class="admin-field-help admin-evidence-meta-note">
+              {{ description() }} Enlace temporal de solo lectura vigente hasta
+              {{ expiresLabel() }}. No se refresca automáticamente.
             </p>
             @if (imageError()) {
               <p class="feedback error" role="alert">
                 No se pudo cargar la imagen. El enlace puede haber expirado o el almacenamiento no
                 está disponible.
               </p>
-            } @else {
+            } @else if (url()) {
               <div class="admin-evidence-frame">
                 <img
                   class="admin-evidence-image"
@@ -77,6 +77,17 @@ import { closeOutline, imageOutline } from 'ionicons/icons';
                 }
               </div>
             }
+            <div class="admin-modal-actions admin-evidence-footer">
+              <ion-button
+                type="button"
+                fill="outline"
+                size="small"
+                class="admin-action-btn"
+                (click)="close()"
+              >
+                Cerrar
+              </ion-button>
+            </div>
           </div>
         </section>
       </ng-template>
