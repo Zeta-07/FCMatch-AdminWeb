@@ -647,6 +647,7 @@ export class AdminReportDetailPage extends AccessiblePage {
 
   readonly evidenceItems = computed(() => this.evidence()?.items ?? []);
   readonly showEvidenceCard = computed(() => {
+    if (!this.evidenceSupported()) return false;
     const c = this.detail();
     if (!c) return false;
     if (this.evidenceItems().length > 0) return true;
@@ -743,6 +744,7 @@ export class AdminReportDetailPage extends AccessiblePage {
   private evidenceRequestSeq = 0;
   private viewerSeq = 0;
   private viewerTimer: ReturnType<typeof setTimeout> | undefined;
+  private focusTimer: ReturnType<typeof setTimeout> | undefined;
   private pendingEvidenceFocusRestore = false;
 
   protected readonly formatDate = formatLocalDateTime;
@@ -761,6 +763,10 @@ export class AdminReportDetailPage extends AccessiblePage {
     if (this.viewerTimer !== undefined) {
       clearTimeout(this.viewerTimer);
       this.viewerTimer = undefined;
+    }
+    if (this.focusTimer !== undefined) {
+      clearTimeout(this.focusTimer);
+      this.focusTimer = undefined;
     }
     this.detail.set(null);
     this.history.set(null);
@@ -896,6 +902,7 @@ export class AdminReportDetailPage extends AccessiblePage {
   async load() {
     if (!this.caseId) return;
     const seq = ++this.loadSeq;
+    const revision = this.session.revision();
     this.loading.set(true);
     this.error.set('');
     try {
@@ -908,7 +915,7 @@ export class AdminReportDetailPage extends AccessiblePage {
           .then((value) => ({ ok: true as const, value }))
           .catch((error: unknown) => ({ ok: false as const, error })),
       ]);
-      if (seq !== this.loadSeq) return;
+      if (seq !== this.loadSeq || revision !== this.session.revision()) return;
       this.detail.set(detail);
       this.history.set(history);
       this.caseMeasures.set(measures);
@@ -930,7 +937,7 @@ export class AdminReportDetailPage extends AccessiblePage {
         );
       }
     } catch (err) {
-      if (seq !== this.loadSeq) return;
+      if (seq !== this.loadSeq || revision !== this.session.revision()) return;
       this.error.set(adminErrorMessage(err, 'No se pudo cargar el expediente solicitado.'));
     } finally {
       if (seq === this.loadSeq) this.loading.set(false);
@@ -944,6 +951,7 @@ export class AdminReportDetailPage extends AccessiblePage {
     const seq = ++this.evidenceRequestSeq;
     const rootSeq = this.loadSeq;
     const revision = this.session.revision();
+    const requestStartedAt = Date.now();
     this.evidenceRequesting.set(true);
     this.evidenceFeedback.set('');
     this.evidenceFeedbackTone.set('neutral');
@@ -957,11 +965,13 @@ export class AdminReportDetailPage extends AccessiblePage {
         !this.session.authenticated()
       )
         return;
-      this.openViewer(item, granted.url, granted.expiresAt);
+      const elapsedMs = Math.max(0, Date.now() - requestStartedAt);
+      this.openViewer(item, granted.url, granted.expiresAt, granted.ttlSeconds, elapsedMs);
     } catch (err) {
       if (
         seq !== this.evidenceRequestSeq ||
         rootSeq !== this.loadSeq ||
+        revision !== this.session.revision() ||
         caseId !== this.caseId ||
         !this.session.authenticated()
       )
@@ -974,6 +984,7 @@ export class AdminReportDetailPage extends AccessiblePage {
         if (
           seq !== this.evidenceRequestSeq ||
           rootSeq !== this.loadSeq ||
+          revision !== this.session.revision() ||
           caseId !== this.caseId ||
           !this.session.authenticated()
         )
@@ -1002,7 +1013,13 @@ export class AdminReportDetailPage extends AccessiblePage {
     }
   }
 
-  private openViewer(item: AdminRetainedEvidenceItem, url: string, expiresAt: string) {
+  private openViewer(
+    item: AdminRetainedEvidenceItem,
+    url: string,
+    expiresAt: string,
+    ttlSeconds?: number,
+    elapsedMs = 0,
+  ) {
     this.viewerSeq += 1;
     const viewerRevision = this.viewerSeq;
     if (this.viewerTimer !== undefined) clearTimeout(this.viewerTimer);
@@ -1012,7 +1029,12 @@ export class AdminReportDetailPage extends AccessiblePage {
     this.viewerOpen.set(true);
     this.evidenceFeedback.set('');
     this.evidenceFeedbackTone.set('neutral');
-    const remaining = Math.max(0, Date.parse(expiresAt) - Date.now());
+    // Inmune al desfase del reloj del navegador (AUD4-R3) sin ampliar jamás la vigencia concedida por Backend.
+    const maxBudgetMs = 60_000;
+    const remaining =
+      typeof ttlSeconds === 'number' && Number.isFinite(ttlSeconds) && ttlSeconds > 0
+        ? Math.max(0, Math.min(ttlSeconds * 1000, maxBudgetMs) - Math.max(0, elapsedMs))
+        : Math.min(maxBudgetMs, Math.max(0, Date.parse(expiresAt) - Date.now()));
     this.viewerTimer = setTimeout(() => {
       if (viewerRevision !== this.viewerSeq) return;
       this.closeViewer(true);
@@ -1021,11 +1043,27 @@ export class AdminReportDetailPage extends AccessiblePage {
 
   private restoreEvidenceHeadingFocus() {
     if (typeof document === 'undefined') return;
+    if (this.focusTimer !== undefined) {
+      clearTimeout(this.focusTimer);
+      this.focusTimer = undefined;
+    }
+    const seq = this.viewerSeq;
+    const revision = this.session.revision();
     const focusHeading = () => {
+      if (
+        seq !== this.viewerSeq ||
+        revision !== this.session.revision() ||
+        !this.session.authenticated()
+      ) {
+        return;
+      }
       document.getElementById('evidence-retained-heading')?.focus({ preventScroll: true });
     };
     queueMicrotask(focusHeading);
-    setTimeout(focusHeading, 150);
+    this.focusTimer = setTimeout(() => {
+      this.focusTimer = undefined;
+      focusHeading();
+    }, 150);
   }
 
   closeViewer(expired: boolean) {
@@ -1040,6 +1078,10 @@ export class AdminReportDetailPage extends AccessiblePage {
     if (this.viewerTimer !== undefined) {
       clearTimeout(this.viewerTimer);
       this.viewerTimer = undefined;
+    }
+    if (this.focusTimer !== undefined) {
+      clearTimeout(this.focusTimer);
+      this.focusTimer = undefined;
     }
     const wasOpen = this.viewerOpen();
     this.viewerOpen.set(false);

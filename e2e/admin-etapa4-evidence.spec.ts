@@ -13,7 +13,7 @@ const PNG_1X1 = Buffer.from(
   'base64',
 );
 
-type DetailMode = 'available' | 'legacy' | 'text' | 'old_backend' | 'pending';
+type DetailMode = 'available' | 'legacy' | 'text' | 'old_backend' | 'partial_backend' | 'pending';
 
 interface MockState {
   mode: DetailMode;
@@ -22,6 +22,7 @@ interface MockState {
   requireReauth: boolean;
   accessCalls: number;
   accessTtlMs: number;
+  accessTtlSeconds?: number;
   reauthCalls: number;
 }
 
@@ -130,8 +131,11 @@ async function installRoutes(context: BrowserContext, state: MockState) {
           ? 'avatar'
           : 'avatar';
     const retainedEvidence =
-      state.mode === 'available' || state.mode === 'pending'
-        ? { state: state.mode, canView: state.mode === 'available' }
+      state.mode === 'available' || state.mode === 'pending' || state.mode === 'partial_backend'
+        ? {
+            state: state.mode === 'pending' ? 'pending' : 'available',
+            canView: state.mode !== 'pending',
+          }
         : state.mode === 'legacy'
           ? { state: 'not_retained', canView: false }
           : state.mode === 'text'
@@ -220,7 +224,7 @@ async function installRoutes(context: BrowserContext, state: MockState) {
     }),
   );
   await context.route(`**/api/v1/admin/reports/${CASE_ID}/evidences?**`, (route) => {
-    if (state.mode === 'old_backend') {
+    if (state.mode === 'old_backend' || state.mode === 'partial_backend') {
       return route.fulfill({
         status: 404,
         json: { error: { code: 'NOT_FOUND', message: 'Recurso no encontrado.', details: [] } },
@@ -288,6 +292,7 @@ async function installRoutes(context: BrowserContext, state: MockState) {
         json: {
           url: MOCK_IMAGE_URL,
           expiresAt: new Date(Date.now() + state.accessTtlMs).toISOString(),
+          ...(state.accessTtlSeconds !== undefined ? { ttlSeconds: state.accessTtlSeconds } : {}),
         },
       });
     },
@@ -466,4 +471,125 @@ test('Etapa 4 AdminWeb: legado, expediente textual, error con reintento y backen
   await expect(page.getByRole('heading', { level: 1, name: 'Expediente D-4042' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Evidencia denunciada' })).toHaveCount(0);
   await expect(page.getByText('JugadorEvidencia').first()).toBeVisible();
+
+  // AUD4-09: Backend parcialmente desplegado (retainedEvidence presente pero GET /evidences -> 404).
+  state.mode = 'partial_backend';
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Expediente D-4042' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Evidencia denunciada' })).toHaveCount(0);
+});
+
+test('Etapa 4 AdminWeb AUD4-07/AUD4-R3/visual: CSP efectiva, reloj desfasado y ajustes móviles 320px', async ({
+  page,
+  context,
+}) => {
+  const state: MockState = {
+    mode: 'available',
+    evidenceError: false,
+    evidenceAvailable: true,
+    requireReauth: false,
+    accessCalls: 0,
+    // Simula desfase negativo de reloj (+10 min en expiresAt), acotado por ttlSeconds=1 (AUD4-R3).
+    accessTtlMs: 600_000,
+    accessTtlSeconds: 1,
+    reauthCalls: 0,
+  };
+  await installRoutes(context, state);
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`/denuncias/${CASE_ID}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Expediente D-4042' })).toBeVisible();
+
+  // AUD4-07: CSP efectiva en documento y referrer no-referrer, sin comodines ni unsafe-eval.
+  const cspMeta = await page
+    .locator('meta[http-equiv="Content-Security-Policy"]')
+    .getAttribute('content');
+  expect(cspMeta).toBeTruthy();
+  expect(cspMeta).not.toContain('*');
+  expect(cspMeta).not.toContain('unsafe-eval');
+  expect(cspMeta).toContain("script-src 'self'");
+  expect(cspMeta).toContain("object-src 'none'");
+  const referrerMeta = await page.locator('meta[name="referrer"]').getAttribute('content');
+  expect(referrerMeta).toBe('no-referrer');
+
+  // Comprueba bloqueo real por navegador de un origen de imagen externo no autorizado.
+  const blockedDirective = await page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const timer = setTimeout(() => resolve('not-blocked'), 2000);
+        document.addEventListener(
+          'securitypolicyviolation',
+          (event) => {
+            clearTimeout(timer);
+            resolve(event.effectiveDirective);
+          },
+          { once: true },
+        );
+        const probe = document.createElement('img');
+        probe.src = 'https://untrusted.example/probe.png';
+        document.body.appendChild(probe);
+        setTimeout(() => probe.remove(), 300);
+      }),
+  );
+  expect(blockedDirective).toBe('img-src');
+
+  // Ajuste visual móvil 1: tarjeta de evidencia compacta en 320px (sin flex-basis vertical de 256px).
+  const rowBox = await page.locator('.admin-evidence-row').boundingBox();
+  const infoBox = await page.locator('.admin-evidence-info').boundingBox();
+  const actionsBox = await page.locator('.admin-evidence-actions').boundingBox();
+  expect(rowBox && infoBox && actionsBox).toBeTruthy();
+  expect(infoBox!.height).toBeLessThan(180);
+  expect(actionsBox!.y - (infoBox!.y + infoBox!.height)).toBeLessThanOrEqual(20);
+  expect(rowBox!.height).toBeLessThan(260);
+
+  // AUD4-R3: el visor cierra ~1s por ttlSeconds=1 aunque expiresAt marque +10 min.
+  await page.getByRole('button', { name: 'Ver imagen', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /Evidencia denunciada/ });
+  await expect(dialog).toBeVisible();
+  await expect(
+    page.getByText(
+      'La autorización temporal expiró. Vuelve a solicitar «Ver imagen» si lo necesitas.',
+    ),
+  ).toBeVisible({ timeout: 4000 });
+  await expect(dialog).toBeHidden();
+
+  // Ajuste visual móvil 2: en Auditoría a 320px sin overflow horizontal y con identificador legible.
+  await context.route('**/api/v1/admin/audit/99999999-9999-4999-8999-999999999999', (route) =>
+    route.fulfill({
+      json: {
+        id: '99999999-9999-4999-8999-999999999999',
+        occurredAt: new Date().toISOString(),
+        actorType: 'owner',
+        actorAdminId: '00000000-0000-4000-8000-000000000001',
+        action: 'admin_evidence_access_granted',
+        resourceType: 'retained_evidence',
+        resourceId: EVIDENCE_ID,
+        caseId: CASE_ID,
+        caseRef: 'D-4042',
+        outcome: 'success',
+        reason: null,
+        correlationId: '88888888-8888-4888-8888-888888888888',
+        metadata: { evidenceKind: 'avatar', ttlSeconds: 60 },
+      },
+    }),
+  );
+  await page.goto('/auditoria');
+  await page.getByRole('button', { name: 'Ver detalle' }).first().click();
+  await page.locator('.admin-audit-detail-card summary').click();
+  const actionCode = page.locator('.admin-audit-detail-card .admin-details dd', {
+    hasText: 'admin_evidence_access_granted',
+  });
+  await expect(actionCode).toBeVisible();
+  const metrics = await actionCode.evaluate((el) => {
+    const style = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    return {
+      fontSize: Number.parseFloat(style.fontSize),
+      height: rect.height,
+      overflowX: document.documentElement.scrollWidth > window.innerWidth,
+    };
+  });
+  expect(metrics.overflowX).toBe(false);
+  expect(metrics.fontSize).toBeLessThanOrEqual(14.5);
+  expect(metrics.height).toBeLessThan(30);
 });
