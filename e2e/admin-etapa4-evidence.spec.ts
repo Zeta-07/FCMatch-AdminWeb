@@ -583,13 +583,25 @@ test('Etapa 4 AdminWeb AUD4-07/AUD4-R3/visual: CSP efectiva, reloj desfasado y a
   const metrics = await actionCode.evaluate((el) => {
     const style = getComputedStyle(el);
     const rect = el.getBoundingClientRect();
+    const card = el.closest('.admin-audit-detail-card');
+    const cardRect = card?.getBoundingClientRect();
+    const fontSize = Number.parseFloat(style.fontSize);
+    const parsedLineHeight = Number.parseFloat(style.lineHeight);
+    const lineHeight = Number.isFinite(parsedLineHeight) ? parsedLineHeight : fontSize * 1.35;
     return {
-      fontSize: Number.parseFloat(style.fontSize),
+      text: (el.textContent ?? '').trim(),
+      fontSize,
+      lineHeight,
       height: rect.height,
       overflowX: document.documentElement.scrollWidth > window.innerWidth,
+      clippedX:
+        el.scrollWidth > el.clientWidth + 1 || (cardRect ? rect.right > cardRect.right + 1 : false),
     };
   });
+  expect(metrics.text).toBe('admin_evidence_access_granted');
   expect(metrics.overflowX).toBe(false);
+  expect(metrics.clippedX).toBe(false);
+  expect(metrics.fontSize).toBeGreaterThanOrEqual(12);
   expect(metrics.fontSize).toBeLessThanOrEqual(14.5);
-  expect(metrics.height).toBeLessThan(30);
+  expect(metrics.height).toBeLessThanOrEqual(metrics.lineHeight * 2.15);
 });
