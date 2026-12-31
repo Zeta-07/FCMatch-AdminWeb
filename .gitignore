@@ -48,5 +48,6 @@ Thumbs.db
 !.env.example
 .local/
 public/config.json
+src/index.generated.html
 playwright-report/
 test-results/

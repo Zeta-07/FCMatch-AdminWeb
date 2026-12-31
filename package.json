@@ -3,11 +3,12 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "prestart": "node scripts/configure-env.mjs",
+    "prestart": "node scripts/configure-env.mjs && node scripts/configure-csp.mjs",
     "start": "ng serve --port=4201",
-    "prebuild": "node scripts/configure-env.mjs",
+    "prebuild": "node scripts/configure-env.mjs && node scripts/configure-csp.mjs",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
+    "pretest": "node scripts/configure-csp.mjs",
     "test": "playwright test",
     "lint": "eslint . && stylelint \"src/**/*.scss\" && node scripts/check-colors.mjs",
     "format": "prettier --write .",
@@ -19,7 +20,7 @@
     "node": ">=26.13.0 <27"
   },
   "overrides": {
-    "minimatch": "11.0.10"
+    "minimatch": "11.0.31"
   },
   "packageManager": "npm@12.2.3",
   "dependencies": {

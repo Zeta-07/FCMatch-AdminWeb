@@ -120,6 +120,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   account_suspension_lifted: 'Suspensión de cuenta levantada',
   content_hidden: 'Contenido ocultado por moderación',
   content_restored: 'Contenido restaurado por moderación',
+  admin_evidence_access_granted: 'Acceso a evidencia retenida concedido',
   admin_login_succeeded: 'Inicio de sesión administrativo',
   admin_login_failed: 'Intento de acceso fallido',
   admin_login_locked: 'Acceso bloqueado por intentos',
@@ -153,6 +154,7 @@ export const AUDIT_RESOURCE_LABELS: Record<string, string> = {
   safety_case: 'Expediente de denuncia',
   account_measure: 'Medida de cuenta',
   content_moderation: 'Moderación de contenido',
+  retained_evidence: 'Evidencia retenida',
   admin_account: 'Cuenta administrativa',
   admin_session: 'Sesión administrativa',
   admin_auth_challenge: 'Desafío MFA',
@@ -210,6 +212,29 @@ export const CONTENT_SCOPE_LABELS: Record<string, string> = {
   user_league_name: 'Nombre de liga',
   tournament_name: 'Nombre del torneo',
   tournament_description: 'Descripción del torneo',
+};
+
+export const EVIDENCE_KIND_LABELS: Record<string, string> = {
+  avatar: 'Avatar denunciado',
+  match_evidence: 'Evidencia de partido denunciada',
+};
+
+export const EVIDENCE_STATE_LABELS: Record<string, string> = {
+  pending: 'Conservación pendiente',
+  available: 'Disponible',
+  not_retained: 'No se pudo conservar',
+  purge_pending: 'Eliminación pendiente',
+  purged: 'Eliminada',
+  unavailable: 'No disponible temporalmente',
+};
+
+export const EVIDENCE_STATE_TONES: Record<string, AdminBadgeTone> = {
+  pending: 'warning',
+  available: 'success',
+  not_retained: 'locked',
+  purge_pending: 'warning',
+  purged: 'neutral',
+  unavailable: 'danger',
 };
 
 export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
